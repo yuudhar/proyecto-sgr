@@ -321,6 +321,66 @@ Regla común del ingreso web (`PortalAuthenticationForm.clean`) y de la app (`ap
 - **`failed(request, username, scope)`**: suma un fallo; al llegar al límite deja «Ingreso bloqueado por intentos fallidos» en la auditoría de la cuenta, si existe.
 - **`clear(request, username, scope)`**: reinicia el contador tras un ingreso correcto.
 
+#### `core/mfa.py` y `core/views_mfa.py` (verificación en dos pasos, v56)
+
+Código TOTP (RFC 6238) calculado con `hmac` y `hashlib`, sin librerías externas. Solo el QR usa `segno`, que lo dibuja como `<svg>` dentro de la página. La clave vive en `UserProfile.mfa_secret` y la fecha de activación en `UserProfile.mfa_enabled_at`: son dos columnas nuevas en la tabla de perfiles, sin tablas nuevas.
+
+- **`code_at(secret, when)` / `matching_counter(secret, code, when)`**: el código de un instante y el intervalo de 30 segundos al que corresponde un código. Se aceptan el intervalo anterior y el siguiente (`DRIFT = 1`).
+- **`verify(user, secret, code)`**: además de comprobar el código, guarda en la caché el último intervalo aceptado por cuenta y clave, para que el mismo código no sirva dos veces.
+- **`required(user)` / `enabled(user)` / `needed_at_login(user)`**: es obligatoria para las cuentas internas si `SGR_MFA_OBLIGATORIO` está activo; el perfil Cliente la usa si la activó.
+- **`PortalLoginView.form_valid`** (`core/views.py`): con la contraseña correcta no inicia la sesión. Llama a `views_mfa.start`, que deja en la sesión la cuenta pendiente, el backend, la hora y la dirección pedida.
+- **`views_mfa.login_step`** (`/verificacion/`): pide el código (o muestra el QR en el primer ingreso) y recién entonces llama a `auth_login`. La cuenta pendiente vence a los `SGR_MFA_MINUTOS` (5) y los códigos equivocados se cuentan con `login_limit` (ámbito `mfa`).
+- **`views_mfa.manage`** (`/perfil/verificacion/`): cambiar de celular (pide el código actual) y, solo si no es obligatoria, desactivarla.
+- **`accounts/management/commands/restablecer_verificacion.py`** y la acción `reset_mfa` del panel de Django: la borran para que la persona la configure de nuevo. El panel de Django nunca muestra la clave.
+- **`api.login`**: con la verificación activa exige `codigo` (401 con `requiere_codigo`); si es obligatoria y no está activa, responde 403 con `requiere_activacion`. Acepta también un código de respaldo (`check_login`).
+- **Códigos de respaldo** (`backup_codes`, `use_backup`, `renew_backup`, `check_login`): diez códigos de 10 caracteres calculados con HMAC-SHA256 de `SECRET_KEY`, la cuenta, la clave de la app, la fecha de activación y la «generación» (cuántas renovaciones hubo desde la activación). No se guardan: los usos (`Código de respaldo usado`, con generación e índice, nunca el código) y las renovaciones quedan en `AuditLog`, y de ahí se sabe cuáles ya se usaron. `use_backup` bloquea la fila del perfil (`select_for_update`) para que un código no sirva dos veces en paralelo. Si cambia `SECRET_KEY`, los códigos cambian y hay que renovarlos.
+
+#### `core/antivirus.py` (antivirus de los archivos subidos, v56)
+
+Lo llama `uploads.check_upload` al final, después de revisar extensión, tamaño y firma, así que cubre evidencias, fotos de perfil y respaldos de cartas.
+
+- **`scan(uploaded)`**: habla con clamd por un socket Unix o TCP (`SGR_ANTIVIRUS_SOCKET`) con el comando `zINSTREAM`: trozos de 64 KB precedidos de su largo y un trozo de largo cero al final. Devuelve `limpio`, `infectado`, `sin_revisar` o `apagado` y deja el archivo listo para leerse desde el comienzo.
+- **`check(uploaded)`**: con `infectado` lanza `ValidationError` (código `virus`) y deja una advertencia en el logger `sgr.antivirus`; con `sin_revisar` solo advierte, salvo que `SGR_ANTIVIRUS_ESTRICTO` esté activo.
+- **`ping()`**: `zPING` → `PONG`; lo usa el chequeo de monitoreo.
+- Las pruebas (`core/test_antivirus.py`) levantan un clamd de mentira en 127.0.0.1 que marca como infectado un contenido fijo; no se guarda ningún virus de prueba.
+
+#### `core/respaldo_s3.py` (copia del respaldo en Amazon S3, v56)
+
+- **`upload(data)`**: sube la base, los archivos y la ficha del respaldo con `aws s3 cp … --sse AES256` (un `subprocess.run` por archivo, con tiempo máximo). Si la CLI falla, guarda el error y lanza `S3Error`.
+- **`status()`**: `apagado`, `ok`, `error` (falló la última copia) o `atrasado` (el último respaldo local no tiene copia). El resultado se guarda en `BACKUP_DIR/estado-s3.dat`, que `list_backups` no confunde con un respaldo.
+- **`respaldar`**: llama a `copy_to_s3` después de la retención; `--subir <sello>` sube un respaldo existente.
+
+#### `planning/commitment_bonus.py` y `bonificar_compromisos` (RF-020, v56)
+
+- **`counted(officer_id, period)`**: compromisos del funcionario como responsable, con fecha comprometida en el período, que ya vencieron o están realizados, y cuántos se realizaron a tiempo (`core.commitments.realized_on` ≤ fecha comprometida).
+- **`sync(officer_id, period, user)`**: crea, actualiza o archiva **un** ajuste de bonificación por funcionario y período, reconocible por el motivo «Compromisos cumplidos a tiempo: X de Y». Con peso 0 o sin compromisos a tiempo, archiva el que hubiera.
+- **Señales** (`planning/signals.py`): al guardar o eliminar un compromiso se sincronizan el responsable y el período de antes y de después, después del commit. Si el peso es 0 no hacen ni una consulta.
+- **`bonificar_compromisos`**: `sync_all` sobre los períodos abiertos (`--incluir-cerrados` para todos).
+
+#### `core/conservacion.py` y `conservar_datos` (RNF-009, v56)
+
+- **`revisar(aplicar, user)`**: devuelve una línea por tipo de dato (cantidad, plazo y acción). Con `aplicar=True` borra las sesiones vencidas y archiva a los beneficiarios de `beneficiarios_inactivos`, con una fila de auditoría por cada uno (`core.audit.log_event`, evento «Registro archivado»).
+- **`beneficiarios_inactivos(anios)`**: beneficiarios vigentes cuya última atención (vigente o archivada) es anterior al corte, o que nunca tuvieron una y se crearon antes, y que no son directivos vigentes (`OrganizationLeader`).
+- No toca atenciones, evidencias, validaciones ni auditoría: los indicadores de períodos cerrados no cambian. La política está en `docs/CONSERVACION_DATOS.md`.
+
+#### `core/api.py`: `news` (novedades de la app, v56)
+
+`GET /api/v1/novedades/?desde=` usa `own_commitments` (los compromisos de la persona en su delegación) y las validaciones de las evidencias que la persona subió en su delegación. `news_since` limita la fecha a los últimos 30 días y al presente. La app (`_revisarNovedades` en `movil/lib/main.dart`) guarda `ahora` en el almacenamiento seguro y vuelve a consultar cada minuto con un `Timer` y al volver a la app (`didChangeAppLifecycleState`).
+
+#### `core/avisos.py` y `enviar_avisos` (avisos por correo, v56)
+
+- **`summary_for(user)`**: arma una petición mínima de la cuenta (`request_for`) para usar las mismas reglas de permisos y delegación que las pantallas: compromisos de los que la persona es responsable que vencieron o vencen en `DUE_SOON_DAYS`, y evidencias pendientes de otras personas si puede validar (`reviewable_evidence`).
+- **`recipients()`**: cuentas activas con correo que no son del perfil Cliente.
+- **`send(summary)`**: correo en texto y HTML (`core/templates/core/email/avisos.*`), con enlaces si `SGR_URL_BASE` está definido.
+- **`enviar_avisos`**: no hace nada si `SGR_AVISOS_CORREO` está apagado (salvo con `--simular`). Un correo que falla no detiene los demás, pero el comando termina con error para que el temporizador lo muestre.
+
+#### `core/vigilancia.py` y `vigilar` (alertas de monitoreo, v56)
+
+- **`CHECKS`**: `web` (lee `SGR_VIGILAR_URL` con el `Host` del sitio), `base`, `cache`, `respaldo`, `s3`, `disco` (`SGR_VIGILAR_DISCO_MINIMO` % libre) y `antivirus`. Cada uno devuelve `(ok, detalle)`.
+- **`decide(results, state, now)`**: compara con el estado guardado en `BACKUP_DIR/estado-vigilancia.dat` y separa alertas nuevas, normalizados y recordatorios (cada `SGR_VIGILAR_REPETIR_HORAS`).
+- **`notify(...)`**: un solo correo por chequeo con todo lo que cambió. Si el correo falla, se reintenta en el chequeo siguiente.
+- **`vigilar`**: termina con error si algún chequeo falla, así también se ve en `systemctl status sgr-vigilar`.
+
 #### `core/api.py` y `core/api_urls.py` (API de la app móvil, v55)
 
 API JSON para la app del Funcionario en terreno. Sin tablas nuevas.
