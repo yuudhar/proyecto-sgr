@@ -8,7 +8,9 @@ Reglas:
 - Se acepta el código del intervalo actual y el de los intervalos vecinos (±30 s), por si el reloj del celular
   está un poco corrido.
 - Un código ya usado no sirve otra vez: se guarda en la caché el último intervalo aceptado de cada cuenta.
-- Es obligatoria para las cuentas internas cuando `SGR_MFA_OBLIGATORIO` está activo (lo está por omisión).
+- Es obligatoria para las cuentas internas cuando `SGR_MFA_OBLIGATORIO` está activo (lo está por omisión; el servidor de
+  la revisión la deja opcional). Desde la v57, para activarla primero se escribe un código enviado al correo
+  (`core/mfa_correo.py`).
   Las cuentas del perfil Cliente pueden activarla desde Mi perfil.
 """
 import base64

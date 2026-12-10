@@ -15,7 +15,7 @@ from django.shortcuts import redirect, render, resolve_url
 from django.urls import reverse
 from django.views.decorators.debug import sensitive_post_parameters
 
-from core import login_limit, mfa
+from core import login_limit, mfa, mfa_correo
 from core.audit import log_event
 from core.clients import is_client
 
@@ -39,12 +39,53 @@ def start(request, user, next_url=""):
         "n": next_url or "",
     }
     request.session.pop(NEW_SECRET, None)
+    mfa_correo.clear(request)
     return redirect("core:mfa")
 
 
 def _clear(request):
     request.session.pop(PENDING, None)
     request.session.pop(NEW_SECRET, None)
+    mfa_correo.clear(request)
+
+
+def _touch(request, data):
+    """Da otros minutos para el paso siguiente (leer el correo toma más que abrir la app)."""
+    data["t"] = time.time()
+    request.session[PENDING] = data
+
+
+def email_context(request, user, error=""):
+    return {
+        "email_step": True,
+        "error": error,
+        "email_masked": mfa_correo.masked(user.email),
+        "no_email": not (user.email or "").strip(),
+        "wait": mfa_correo.wait_seconds(request, user),
+        "minutes": mfa_correo.MINUTES,
+    }
+
+
+def _email_step(request, user, scope):
+    """El paso del código por correo (v57). Devuelve (error, listo): listo=True cuando el código fue correcto."""
+    username = user.get_username()
+    action = request.POST.get("accion", "") if request.method == "POST" else ""
+    if request.method == "POST" and "codigo_correo" in request.POST:
+        if mfa_correo.check(request, user, request.POST.get("codigo_correo")):
+            login_limit.clear(request, username, scope=scope)
+            return "", True
+        login_limit.failed(request, username, scope=scope)
+        return mfa_correo.WRONG, False
+    if action == "reenviar" or not mfa_correo.sent(request, user):
+        wait = mfa_correo.wait_seconds(request, user)
+        if action == "reenviar" and wait:
+            messages.info(request, f"Espera {wait} segundos para pedir otro código. El anterior sigue sirviendo.")
+            return "", False
+        error = mfa_correo.send(request, user)
+        if not error and action == "reenviar":
+            messages.info(request, f"Te enviamos otro código a {mfa_correo.masked(user.email)}.")
+        return error, False
+    return "", False
 
 
 def _pending(request):
@@ -69,7 +110,7 @@ def enrollment_context(user, secret):
     return {"qr": mfa.qr_svg(uri), "secret_grouped": mfa.grouped(secret), "issuer": mfa.issuer()}
 
 
-@sensitive_post_parameters("codigo")
+@sensitive_post_parameters("codigo", "codigo_correo")
 def login_step(request):
     if request.user.is_authenticated:
         return redirect(home_for(request.user))
@@ -82,6 +123,26 @@ def login_step(request):
         return redirect("core:login")
 
     enrolling = not mfa.enabled(user)
+    if enrolling and not mfa_correo.verified(request, user):
+        # v57: antes del QR, el código enviado al correo de la cuenta.
+        username = user.get_username()
+        if request.method == "POST" and login_limit.blocked(request, username, scope="mfa-correo"):
+            _clear(request)
+            messages.error(request, TOO_MANY)
+            return redirect("core:login")
+        before = mfa_correo.wait_seconds(request, user)
+        error, done = _email_step(request, user, "mfa-correo")
+        if done or (not error and mfa_correo.wait_seconds(request, user) > before):
+            _touch(request, data)  # recién enviado o recién confirmado: el tiempo corre desde ahora
+        if done:
+            return redirect("core:mfa")
+        if login_limit.blocked(request, username, scope="mfa-correo"):
+            _clear(request)
+            messages.error(request, TOO_MANY)
+            return redirect("core:login")
+        context = {"enrolling": True, "account": user.get_username(), **email_context(request, user, error)}
+        return render(request, "registration/mfa.html", context, status=400 if error else 200)
+
     secret = None
     if enrolling:
         secret = request.session.get(NEW_SECRET) or mfa.new_secret()
@@ -131,7 +192,7 @@ def login_step(request):
 
 
 @login_required
-@sensitive_post_parameters("codigo", "codigo_actual")
+@sensitive_post_parameters("codigo", "codigo_actual", "codigo_correo")
 def manage(request):
     """Mi perfil › Verificación en dos pasos: ver el estado, cambiar de celular o (si no es obligatoria) desactivarla."""
     user = request.user
@@ -151,7 +212,19 @@ def manage(request):
         return WRONG_CODE
 
     backup = None
-    if action in ("codigos", "renovar"):
+    email_step = False
+    if action in ("configurar", "correo", "reenviar") and not is_on and not mfa_correo.verified(request, user):
+        # v57: para activarla desde Mi perfil, primero el código enviado al correo de la cuenta.
+        error, done = _email_step(request, user, "mfa-perfil")
+        if done:
+            secret = mfa.new_secret()
+            request.session[PROFILE_SECRET] = secret
+        else:
+            email_step = True
+        action = "correo"
+    if action == "correo":
+        pass
+    elif action in ("codigos", "renovar"):
         if not is_on or not mfa.check_user(user, request.POST.get("codigo_actual", "")):
             error = wrong()
         else:
@@ -167,11 +240,12 @@ def manage(request):
             request.session[PROFILE_SECRET] = secret
     elif action == "confirmar":
         secret = request.session.get(PROFILE_SECRET)
-        if not secret:
+        if not secret or (not is_on and not mfa_correo.verified(request, user)):
             return redirect("core:mfa_manage")
         if mfa.verify(user, secret, request.POST.get("codigo", "")):
             login_limit.clear(request, username, scope="mfa-perfil")
             request.session.pop(PROFILE_SECRET, None)
+            mfa_correo.clear(request)
             mfa.activate(user, secret)
             event = "Verificación en dos pasos cambiada" if is_on else "Verificación en dos pasos activada"
             log_event(user, event, user, new="App autenticadora (desde Mi perfil)")
@@ -199,6 +273,7 @@ def manage(request):
             return redirect("core:profile")
     elif action == "cancelar":
         request.session.pop(PROFILE_SECRET, None)
+        mfa_correo.clear(request)
         return redirect("core:profile")
 
     profile = mfa.profile_of(user)
@@ -211,6 +286,8 @@ def manage(request):
         "backup": backup,
         "backup_left": mfa.backup_left(user) if is_on and backup is None else None,
     }
+    if email_step:
+        context.update(email_context(request, user, error))
     if secret is not None:
         context.update(enrollment_context(user, secret))
     return render(request, "core/mfa_manage.html", context, status=400 if error else 200)
