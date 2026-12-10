@@ -72,7 +72,7 @@ ESPERADO = {
     "ResetTests": {
         "outside_a_terminal_it_asks_for_sin_confirmar_and_deletes_nothing": "Sin terminal y sin --sin-confirmar, --reiniciar se detiene con un error que explica la opción y no borra nada.",
         "a_missing_password_stops_it_before_deleting_anything": "Si falta la contraseña, --reiniciar se detiene antes de borrar nada.",
-        "it_wipes_what_someone_added_and_loads_everything_again": "--reiniciar borra lo que alguien agregó (usuarios y datos), vuelve a cargar todas las cuentas (las de revisión, las del equipo y admin_b y editor_b) y deja los trimestres corregidos, sin períodos anuales vigentes, con el tubo de cartas siguiendo a sus atenciones (estado y fecha comprometida).",
+        "it_wipes_what_someone_added_and_loads_everything_again": "--reiniciar borra lo que alguien agregó (usuarios y datos), vuelve a cargar todas las cuentas (las de revisión, las del equipo y admin_b y editor_b) y deja los trimestres corregidos, sin períodos anuales vigentes, con el tubo de cartas siguiendo a sus atenciones (estado y fecha comprometida). Desde v55 las metas de atenciones de 2026 tienen un objetivo creíble (15 o más), el trimestre en curso muestra semáforos verde, ámbar y rojo, y la meta de editor_a queda en ámbar a una evidencia aprobada del verde.",
     },
     "ReviewCompletenessTests": {
         "observed_validations_leave_the_evidence_pending_and_say_what_to_fix": "Hay validaciones «Observado» en las dos delegaciones: las que son la última revisión dejan la evidencia pendiente y las demás se aprobaron después; las hace la jefatura de la misma delegación (nunca el autor), después de la subida y con una observación de qué corregir.",

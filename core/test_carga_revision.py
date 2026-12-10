@@ -782,6 +782,24 @@ class ResetTests(TestCase):
             self.assertIn(item.status, permitido[item.activity.status], item.pk)
             self.assertEqual(item.due_date, tube.due_date_for(item.activity), item.pk)
         self.assertFalse([p for p in vigentes if (p.end_date - p.start_date).days > 100], "quedaron períodos anuales")
+        # v55: las metas de atenciones tienen un objetivo creíble y el trimestre en curso mezcla los tres colores.
+        from core import entry_rules
+        from planning import calculation
+        from planning.models import Goal
+
+        hoy = entry_rules.portal_today()
+        metas = Goal.objects.filter(unit="atenciones", officer__isnull=False, period__in=vigentes)
+        self.assertFalse(metas.filter(target_value__lt=15, period__start_date__year=2026, period__start_date__lte=hoy).exists())
+        en_curso = [m for m in metas.select_related("period", "officer") if m.period.start_date <= hoy <= m.period.end_date]
+        if en_curso and en_curso[0].period.start_date.year == 2026:
+            colores = {calculation.compute(m, m.officer).light for m in en_curso}
+            self.assertEqual(colores, {"green", "amber", "red"})
+            demo = User.objects.get(username="editor_a").profile.officer
+            meta = next(m for m in en_curso if m.officer_id == demo.pk)
+            resultado = calculation.compute(meta, demo)
+            self.assertEqual(resultado.light, "amber")
+            objetivo = resultado.progress * 100 / resultado.compliance
+            self.assertGreaterEqual((resultado.progress + 1) * 100 / objetivo, meta.period.collective_threshold)
 
 
 class ReviewCompletenessTests(RevisionTestCase):
