@@ -34,6 +34,7 @@ from core.qa.esperado_eventos_organizacion import ESPERADO as _EVENTOS_ORGANIZAC
 from core.qa.esperado_v53_kanban_trimestre_directiva import ESPERADO as _V53
 from core.qa.esperado_v54 import ESPERADO as _V54
 from core.qa.esperado_v55 import ESPERADO as _V55
+from core.qa.esperado_v56 import ESPERADO as _V56
 
 REQUISITOS = {
     "A1-01": ("A1", "Login: usuario o correo más contraseña, validación y acceso según perfil"),
@@ -132,6 +133,15 @@ REQUISITOS = {
     "V54-01": ("Versión 54", "Trimestre único: el período es el mismo para todas las delegaciones; «Agregar trimestre» crea uno solo, el formulario y el listado de períodos no tienen delegación, no se aceptan traslapes (pueden estar vigentes varios trimestres a la vez) y la migración une los trimestres repetidos con sus metas, ajustes y felicitaciones"),
     "V55-01": ("Versión 55", "App móvil para el Funcionario en terreno: inicia sesión con un token que vence y se invalida al cambiar la clave, ve los compromisos a su cargo y sube fotos o archivos como evidencia de la atención del compromiso, con las mismas validaciones, permisos, delegación y auditoría que la web; la aprobación se hace en la web y la app ve el resultado"),
     "V55-02": ("Versión 55", "Datos de revisión realistas para la presentación: las metas de atenciones de 2026 tienen un objetivo trimestral creíble (15 a 24) y cada funcionario tiene las atenciones con evidencia aprobada que explican su avance; el trimestre en curso muestra semáforos verde, ámbar y rojo"),
+    "V56-09": ("Versión 56", "Política de conservación de datos (Ley 19.628): el comando conservar_datos informa los plazos; con --aplicar borra las sesiones vencidas y archiva (sin borrar) a los beneficiarios sin atenciones en el plazo configurado, con su fila de auditoría; nunca toca atenciones, evidencias, indicadores ni auditoría"),
+    "V56-08": ("Versión 56", "Aviso dentro de la app móvil: la app consulta /api/v1/novedades/ al abrirse, al volver a ella y cada minuto, y muestra una campana con las revisiones de las evidencias propias, los compromisos nuevos a cargo y cuántos están vencidos o por vencer; solo ve lo de la propia persona"),
+    "V56-07": ("Versión 56", "Códigos de respaldo de la verificación en dos pasos: diez códigos de un solo uso, calculados (no guardados en la base) y marcados como usados en la auditoría; se ven y renuevan desde Mi perfil con el código actual de la app, y sirven para entrar en la web y en la app móvil"),
+    "V56-06": ("Versión 56", "RF-020: los compromisos cumplidos a tiempo suman al resultado del funcionario como un ajuste (bonificación = peso × a tiempo ÷ vencidos o realizados del período); el peso SGR_PESO_COMPROMISOS es 0 por omisión, así que no cambia nada hasta que la clienta lo fije"),
+    "V56-05": ("Versión 56", "Alertas de monitoreo (RNF-018): cada 10 minutos se revisan el servicio web, la base, la caché, el respaldo y su copia, el disco y el antivirus; cuando algo falla se avisa por correo una vez, se recuerda cada algunas horas si sigue mal y se avisa cuando se normaliza"),
+    "V56-04": ("Versión 56", "Avisos por correo (RF-037): cada día hábil, cada cuenta interna con correo recibe el resumen de sus compromisos vencidos o por vencer y de las evidencias que le toca revisar, con las mismas reglas de permisos y delegación que el dashboard; si no tiene pendientes no se le escribe; se puede simular sin enviar"),
+    "V56-03": ("Versión 56", "Copia de cada respaldo fuera del servidor (ISO 27001 A.8.13): con un destino en Amazon S3, el respaldo diario sube sus tres archivos cifrados; si la copia falla, el respaldo local se conserva, el comando termina con error y se puede reintentar; el estado de la última copia queda para el monitoreo"),
+    "V56-02": ("Versión 56", "Antivirus de los archivos subidos (RNF-017, ISO 27001 A.8.7): con ClamAV activado, cada evidencia, foto o respaldo de carta se revisa antes de guardarse y un archivo con virus se rechaza con un mensaje; si el antivirus no responde, la configuración decide si se acepta con una advertencia o se rechaza"),
+    "V56-01": ("Versión 56", "Verificación en dos pasos con una app autenticadora (ISO 27001 A.8.5): después de la contraseña se pide el código de 6 dígitos, que cambia cada 30 segundos y no se puede reutilizar; obligatoria para las cuentas internas (se activa con un QR en el primer ingreso) y opcional para el perfil Cliente; cinco códigos equivocados bloquean 15 minutos; también la pide la app móvil; un administrador la restablece si se pierde el celular"),
     "V55-03": ("Versión 55", "Límite de intentos en el ingreso web (OWASP A07): cinco claves equivocadas seguidas bloquean la cuenta 15 minutos desde esa dirección, el bloqueo queda en la auditoría y un ingreso correcto reinicia el contador; la app móvil usa la misma regla"),
     "V54-02": ("Versión 54", "Kanban con arrastrar y soltar en Agenda colectiva, Compromisos, Tubo de cartas, Eventos, Atención y Cambios de trimestre: solo se iluminan las columnas permitidas, el servidor revisa cada cambio, los estados que piden datos abren el formulario con ese estado elegido y los botones de la tarjeta se mantienen para el teclado y las pantallas táctiles"),
     "V40-01": ("Versión 40", "Cambio de trimestre de una atención: el funcionario lo pide (automático al trimestre siguiente o manual con fecha) y Jefatura lo aprueba o rechaza con su respuesta; al aprobar la atención toma la fecha nueva, con revisiones de trimestre abierto, de fecha no futura, de límite diario y de alcance por delegación"),
@@ -144,6 +154,7 @@ REQUISITOS = {
     "V29-04": ("Versión 29", "Números de pocas opciones (por ejemplo 1 a 3) se eligen de una lista y no se pueden escribir mal"),
     "T11-04": ("Clase 11", "Dashboard, tablero y validar en vivo: el cambio de una persona se ve en la pantalla abierta de otra de la misma delegación, sin F5"),
     "RF-018": ("Informe SGR", "Gestionar estados de compromisos: Ingresado, Pendiente, En proceso y Realizado, con transiciones válidas e historial"),
+    "RF-020": ("Informe SGR", "Los compromisos cumplidos alimentan el indicador del funcionario (v56: bonificación configurable por compromisos realizados a tiempo)"),
     "RF-021": ("Informe SGR", "Resumen colectivo: compromisos por funcionario y estado, con porcentaje realizado y por realizar"),
     "RF-026": ("Informe SGR", "Meta esperada al día según días computables transcurridos y duración del período"),
     "RF-006": ("Informe SGR", "Ponderadores por funcionario y período: deben sumar 100 %, con aviso al guardar una meta"),
@@ -157,6 +168,7 @@ REQUISITOS = {
     "RF-030": ("Informe SGR", "Actividad reciente por funcionario: último ingreso, días sin ingreso, registros y promedio diario"),
     "RF-031": ("Informe SGR", "Vista global por cargos con sus funcionarios, metas y cifras logradas por equipo"),
     "RF-034": ("Informe SGR", "Edición concurrente: un cambio ajeno no se pisa sin aviso y se dice quién, cuándo y qué cambió"),
+    "RNF-009": ("Informe SGR", "Protección de datos personales (Ley 19.628): los datos se conservan solo mientras se necesitan, según una política de conservación"),
     "RNF-003": ("Informe SGR", "Integridad de los datos al guardar: bloqueo de la fila y control de duplicados"),
     "C2": ("Anexo C", "Nueva contraseña con confirmación (mostrar/ocultar contraseña)"),
     "IMP-01": ("Importante", "Plantillas de los demás módulos con diseño coherente"),
@@ -438,6 +450,22 @@ CLASES = {
     "ApiLoginTests": (["V55-01"], "App móvil: inicio de sesión", _SEMILLA),
     "ApiTokenTests": (["V55-01"], "App móvil: token firmado con vencimiento", _SEMILLA),
     "ApiCommitmentTests": (["V55-01"], "App móvil: compromisos propios", _SEMILLA + "; sesión de Funcionario por token"),
+    "CommitmentBonusTests": (["V56-06", "RF-020"], "Compromisos que suman al resultado", _SEMILLA + "; compromisos asignados en la prueba; peso 10 % con override_settings"),
+    "BackupCodesTests": (["V56-07"], "Códigos de respaldo", _SEMILLA + "; app autenticadora activada con la clave de prueba"),
+    "RetentionPolicyTests": (["V56-09", "RNF-009"], "Conservación de datos", _SEMILLA + "; beneficiarios, sesiones y fechas creados en la prueba; plazo de 2 años con override_settings"),
+    "ApiNewsTests": (["V56-08"], "Novedades de la app móvil", _SEMILLA + "; token de la app y evidencias revisadas en la prueba"),
+    "MonitoringAlertsTests": (["V56-05"], "Monitoreo: cuándo se avisa por correo", "Resultados de los chequeos simulados; correo en memoria"),
+    "MonitoringChecksTests": (["V56-05"], "Monitoreo: cada chequeo", "Base de prueba; disco y servicio web simulados"),
+    "EmailNoticesTests": (["V56-04"], "Avisos por correo de los pendientes", _SEMILLA + "; compromisos asignados en la prueba; correo en memoria"),
+    "BackupToS3Tests": (["V56-03"], "Respaldo: copia en Amazon S3", "Base SQLite temporal y CLI de AWS simulada"),
+    "AntivirusRulesTests": (["V56-02"], "Antivirus: revisión con clamd", "Servidor clamd de mentira en 127.0.0.1"),
+    "AntivirusOnScreenTests": (["V56-02"], "Antivirus en la pantalla Evidencias", _SEMILLA + "; servidor clamd de mentira; sesión de Funcionario"),
+    "TotpTests": (["V56-01"], "Verificación en dos pasos: cálculo del código", "Clave del RFC 6238 y clave de prueba fija"),
+    "WebLoginWithMfaTests": (["V56-01"], "Verificación en dos pasos en el ingreso web", _SEMILLA + "; cuenta de Funcionario"),
+    "ClientMfaTests": (["V56-01"], "Verificación en dos pasos opcional para el perfil Cliente", _SEMILLA + "; cuenta de Cliente"),
+    "ProfileMfaTests": (["V56-01"], "Verificación en dos pasos en Mi perfil", _SEMILLA + "; sesión de Funcionario"),
+    "ApiMfaTests": (["V56-01"], "Verificación en dos pasos en la app móvil", _SEMILLA + "; cuenta de Funcionario"),
+    "ResetMfaTests": (["V56-01"], "Restablecer la verificación en dos pasos", _SEMILLA + "; sesión del Super Usuario"),
     "WebLoginLimitTests": (["V55-03"], "Seguridad: límite de intentos de ingreso", _SEMILLA),
     "ApiEvidenceUploadTests": (["V55-01"], "App móvil: subir evidencias y ver su revisión", _SEMILLA + "; sesión de Funcionario por token"),
     "KanbanDragTests": (["V54-02"], "Kanban: qué se arrastra y a qué columnas", _SEMILLA),
@@ -457,6 +485,6 @@ CLASES = {
 }
 
 ESPERADO = {}
-for _grupo in (_ACCESO, _MANTENEDORES, _INGRESO, _LISTADOS, _DESPLIEGUE, _VALIDACIONES, _ARCHIVOS_Y_FOTO, _ELIMINAR_Y_LISTADOS, _USUARIOS_ELIMINADOS, _TIEMPO_REAL, _RITMO_Y_COMPROMISOS, _RESULTADOS_Y_CALCULO, _CODES_SEARCH_AND_CHARTS, _REGLAS_PUNTAJE, _CIERRE_Y_AUSENCIAS, _FELICITACIONES_EQUIPO_Y_JJVV, _TUBO_DE_TRABAJO, _CLIENTE_Y_RECORTE, _ERRORES, _LISTADO_Y_PERFIL, _CARGA_REVISION, _ENSAYO_REVISION, _CARTAS_Y_COMPROMISOS, _DIRECTIVA_Y_SOLICITANTE, _CAMBIO_DE_TRIMESTRE, _LIMITE_DE_FECHAS, _CLIENTE_DESDE_COMPROMISO, _AVISO_DE_EDICION, _COMENTARIOS, _RESPALDO, _FUNCIONES_DE_CARGO, _TUBO_DE_CARTAS, _EVENTOS_ORGANIZACION, _V53, _V54, _V55, ):
+for _grupo in (_ACCESO, _MANTENEDORES, _INGRESO, _LISTADOS, _DESPLIEGUE, _VALIDACIONES, _ARCHIVOS_Y_FOTO, _ELIMINAR_Y_LISTADOS, _USUARIOS_ELIMINADOS, _TIEMPO_REAL, _RITMO_Y_COMPROMISOS, _RESULTADOS_Y_CALCULO, _CODES_SEARCH_AND_CHARTS, _REGLAS_PUNTAJE, _CIERRE_Y_AUSENCIAS, _FELICITACIONES_EQUIPO_Y_JJVV, _TUBO_DE_TRABAJO, _CLIENTE_Y_RECORTE, _ERRORES, _LISTADO_Y_PERFIL, _CARGA_REVISION, _ENSAYO_REVISION, _CARTAS_Y_COMPROMISOS, _DIRECTIVA_Y_SOLICITANTE, _CAMBIO_DE_TRIMESTRE, _LIMITE_DE_FECHAS, _CLIENTE_DESDE_COMPROMISO, _AVISO_DE_EDICION, _COMENTARIOS, _RESPALDO, _FUNCIONES_DE_CARGO, _TUBO_DE_CARTAS, _EVENTOS_ORGANIZACION, _V53, _V54, _V55, _V56, ):
     for _clase, _metodos in _grupo.items():
         ESPERADO.setdefault(_clase, {}).update(_metodos)

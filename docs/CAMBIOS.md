@@ -17,6 +17,38 @@ Nombres que cambiaron en la v27 (los textos antiguos los mencionan con el nombre
 | `core/qa/esperado_vNN.py` | `core/qa/esperado_<tema>.py` (mismo tema que su archivo de pruebas) |
 | `sql/*.sql` (todos) | `sql/sgr_django.sql` (estructura vigente) |
 
+## Versión 56
+
+Verificación en dos pasos con una app autenticadora y mejoras de operación. Una migración nueva (`accounts.0008`): dos columnas en la tabla de perfiles de usuario, sin tablas nuevas. Dependencia nueva: `segno` (dibuja el QR).
+
+### Qué cambia
+
+- **Verificación en dos pasos** (`core/mfa.py`, `core/views_mfa.py`, ISO 27001 A.8.5): después de la contraseña se pide el código de 6 dígitos de una app autenticadora (TOTP, RFC 6238). Es obligatoria para las cuentas internas: en el primer ingreso se muestra un QR (y la clave escrita) y se activa con un código válido. El perfil Cliente puede activarla desde Mi perfil. La sesión se abre recién con el código; la cuenta queda pendiente 5 minutos como máximo. Un código no sirve dos veces y cinco códigos equivocados bloquean 15 minutos, con el bloqueo en la auditoría. En Mi perfil se cambia de celular (con el código actual). Un administrador la restablece con `restablecer_verificacion` o desde el panel de Django, que nunca muestra la clave. Columnas nuevas: `accounts_userprofile.mfa_secret` y `accounts_userprofile.mfa_enabled_at`. `SGR_MFA_OBLIGATORIO=False` la deja opcional.
+- **App móvil y API:** `POST /api/v1/sesion/` acepta `codigo`; sin él (o equivocado) responde 401 con `requiere_codigo` y la app muestra el campo del código. Una cuenta interna que aún no la activa recibe 403 con `requiere_activacion` y debe entrar primero a la web.
+- **Ensayo de la revisión** (`tools/ensayo/ensayo_revision.py`): completa el segundo paso. Activa la verificación de cada cuenta leyendo la clave bajo el QR y la guarda en `~/.sgr_ensayo_mfa.json` (opción `--claves-mfa`), fuera del repositorio.
+- Las pruebas que ingresan por el formulario completan el código con `post_login` (`core/testing.py`). Pruebas nuevas en `core/test_mfa.py` (V56-01).
+- **Antivirus de los archivos subidos** (`core/antivirus.py`, RNF-017, ISO 27001 A.8.7): con `SGR_ANTIVIRUS=clamd`, cada archivo que pasa por `check_upload` (evidencias, fotos y respaldos de cartas) se revisa con ClamAV antes de guardarse; si tiene un virus se rechaza con un mensaje y queda una advertencia en el registro del servidor. Si clamd no responde, `SGR_ANTIVIRUS_ESTRICTO` decide si se acepta (por omisión) o se rechaza. Script de instalación: `deploy/al2023/instalar_antivirus.sh`. Apagado por omisión. Pruebas en `core/test_antivirus.py` (V56-02) con un clamd de mentira.
+- **Respaldo fuera del servidor** (`core/respaldo_s3.py`, ISO 27001 A.8.13): con `SGR_RESPALDO_S3=s3://<bucket>/<carpeta>`, `respaldar` sube los tres archivos de cada respaldo a Amazon S3 con la CLI de AWS y cifrado SSE-S3. Si falla, el respaldo local queda y el comando termina con error; `respaldar --subir <sello>` reintenta. Política mínima de IAM en `deploy/al2023/politica_s3_respaldo.json`. Apagado por omisión. Pruebas en `core/test_respaldo_s3.py` (V56-03) sin conectarse a AWS.
+- **Avisos por correo** (`core/avisos.py`, comando `enviar_avisos`, RF-037): cada día hábil a las 08:00 (temporizador `sgr-avisos`), cada cuenta interna con correo recibe el resumen de sus compromisos vencidos o por vencer y de las evidencias que le toca revisar, con los mismos permisos y la misma delegación que el dashboard. Sin pendientes no se le escribe. Se activa con `SGR_AVISOS_CORREO=True`; `--simular` muestra sin enviar. Pruebas en `core/test_avisos.py` (V56-04).
+- **Alertas de monitoreo** (`core/vigilancia.py`, comando `vigilar`, RNF-018): cada 10 minutos (temporizador `sgr-vigilar`) se revisan `/salud/`, la base, la caché, el respaldo y su copia en S3, el disco y el antivirus. Cuando algo falla se escribe a `SGR_ALERTAS_CORREO`, se recuerda cada 6 horas si sigue mal y se avisa cuando se normaliza. `deploy/instalar_tareas.sh` instala los temporizadores de avisos y monitoreo; `actualizar.sh` lo corre. Pruebas en `core/test_vigilancia.py` (V56-05).
+- **RF-020: los compromisos suman al resultado** (`planning/commitment_bonus.py`, comando `bonificar_compromisos`). Los compromisos realizados a tiempo dan una bonificación (un ajuste, en la tabla de las felicitaciones y los reclamos) de `SGR_PESO_COMPROMISOS` × a tiempo ÷ vencidos o realizados del período. El peso es 0 por omisión, así que no cambia ningún resultado hasta que la clienta lo fije. Se actualiza al cambiar un compromiso y cada día hábil. Pruebas en `core/test_compromisos_indicador.py` (V56-06).
+- **Códigos de respaldo de la verificación en dos pasos**: diez códigos de un solo uso para entrar si se pierde el celular, en la web y en la app. Se calculan (no se guardan en la base) y sus usos quedan en la auditoría. Se ven y se renuevan en *Mi perfil* con el código actual de la app. Pruebas en `BackupCodesTests` (V56-07).
+- **Aviso dentro de la app móvil** (`GET /api/v1/novedades/`): campana con las revisiones de las evidencias propias y los compromisos nuevos, consultada al abrir la app y cada minuto, más una tarjeta con los vencidos y por vencer. El campo del código acepta también un código de respaldo. No es push (eso necesita Firebase). Pruebas en `core/test_api_novedades.py` (V56-08).
+- **Conservación de datos (RNF-009, Ley 19.628):** `docs/CONSERVACION_DATOS.md` fija el plazo de cada tipo de dato.
+  - `python manage.py conservar_datos` informa cuántos registros hay y su plazo.
+  - Con `--aplicar` borra las sesiones vencidas y archiva (sin borrar) a los beneficiarios sin atenciones en `SGR_CONSERVAR_BENEFICIARIOS_ANIOS` años, cada uno con su fila en la auditoría.
+  - Nunca toca atenciones, evidencias, indicadores ni auditoría.
+  - El plazo viene en 0 hasta que la municipalidad lo defina.
+- **Accesibilidad (RNF-012, WCAG 2.1 AA):** se revisaron con una auditoría automática 58 pantallas y formularios con dos perfiles. Se corrigieron dos defectos:
+  - En los formularios que se abren en ventana, la caja de búsqueda de las listas largas (organización, funcionario, territorio…) no tenía nombre para el lector de pantalla. El rótulo se buscaba en la página antes de insertar la ventana; ahora se busca en el mismo formulario (`core/static/core/js/searchable-select.js`).
+  - Con la pantalla en 320 px (equivale a 400 % de zoom), los gráficos del dashboard, del tablero y de los informes, y la paginación con muchas páginas, se salían hacia el lado. Ahora los gráficos ocupan el ancho que hay y la paginación pasa a otra línea (`sgr.css`).
+- **Pruebas más estables en paralelo:** las de la carga de datos para la revisión (`core/test_carga_revision.py`) usan su propia carpeta temporal de archivos. Antes compartían `media/` con las pruebas que suben archivos y, de vez en cuando, fallaban al correr en paralelo; además, `--reiniciar` ya no vacía la carpeta `media/` del proyecto al correr las pruebas.
+
+### Al desplegar
+
+- `python manage.py migrate` (la actualización ya lo hace) e instalar `segno` (ya está en `requirements.txt`).
+- Cada cuenta interna configura su app en el siguiente ingreso. La app móvil anterior sigue sirviendo solo para cuentas sin verificación: hay que instalar la nueva.
+
 ## Versión 55
 
 App móvil para el Funcionario en terreno (carpeta `movil/`, Flutter), la API que usa (`/api/v1/`) y datos de revisión con metas y avances realistas para la presentación. No hay migraciones ni tablas nuevas; no hay que correr `seed_roles`.

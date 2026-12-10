@@ -54,6 +54,18 @@ class UserProfile(BaseModel):
         blank=True,
         verbose_name="foto de perfil",
     )
+    mfa_secret = models.CharField(
+        max_length=64,
+        blank=True,
+        default="",
+        verbose_name="clave de verificación en dos pasos",
+        help_text="Clave compartida con la app autenticadora (base32). Vacía mientras no se active.",
+    )
+    mfa_enabled_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="verificación en dos pasos activada el",
+    )
 
     class Meta:
         verbose_name = "Perfil de usuario"

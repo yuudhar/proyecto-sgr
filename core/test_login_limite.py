@@ -5,7 +5,7 @@ from django.urls import reverse
 
 from core import login_limit
 from core.models import AuditLog
-from core.testing import PASSWORD, PortalTestCase
+from core.testing import PASSWORD, PortalTestCase, enroll_mfa, mfa_code
 
 LOGIN = reverse("core:login")
 
@@ -53,7 +53,9 @@ class WebLoginLimitTests(PortalTestCase):
     def test_the_web_and_the_app_count_separately(self):
         for _ in range(login_limit.LIMIT):
             self.intentar("otra-clave", usuario="matias.cavieres")
+        user = User.objects.get(username="matias.cavieres")
+        enroll_mfa(user)
         response = self.client.post(
-            "/api/v1/sesion/", {"usuario": "matias.cavieres", "clave": PASSWORD}
+            "/api/v1/sesion/", {"usuario": "matias.cavieres", "clave": PASSWORD, "codigo": mfa_code(user)}
         )
         self.assertEqual(response.status_code, 200)

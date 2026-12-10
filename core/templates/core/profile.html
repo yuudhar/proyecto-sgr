@@ -164,6 +164,20 @@
       </div>
     </form>
   </section>
+
+  <section class="panel" aria-label="Verificación en dos pasos">
+    <div class="panel-head"><h2 class="panel-title">Verificación en dos pasos</h2></div>
+    <div class="panel-body">
+      {% if mfa_status.on %}
+      <p class="mb-2"><span class="badge text-bg-success"><i class="bi bi-shield-check" aria-hidden="true"></i> Activada</span>{% if mfa_status.since %} desde el {{ mfa_status.since|date:"d/m/Y" }}{% endif %}.</p>
+      <p class="muted">Cada vez que entras, además de la contraseña te pedimos el código de tu app autenticadora.</p>
+      {% else %}
+      <p class="mb-2"><span class="badge text-bg-secondary">Desactivada</span></p>
+      <p class="muted">Agrega un segundo paso al ingreso: el código de 6 dígitos de una app autenticadora en tu celular.</p>
+      {% endif %}
+      <a class="btn btn-outline-primary" href="{% url 'core:mfa_manage' %}"><i class="bi bi-phone" aria-hidden="true"></i> {% if mfa_status.on %}Cambiar de celular{% if not mfa_status.required %} o desactivar{% endif %}{% else %}Activar{% endif %}</a>
+    </div>
+  </section>
 </div>
 {% endblock %}
 

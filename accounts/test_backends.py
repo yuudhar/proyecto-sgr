@@ -3,7 +3,7 @@ from django.contrib.auth.models import User
 from django.test import override_settings
 from django.urls import reverse
 
-from core.testing import PASSWORD, PortalTestCase
+from core.testing import PASSWORD, PortalTestCase, post_login
 
 FAST_HASHER = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
@@ -11,7 +11,7 @@ FAST_HASHER = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 @override_settings(PASSWORD_HASHERS=FAST_HASHER)
 class EmailOrUsernameLoginTests(PortalTestCase):
     def login(self, who, password=PASSWORD, client=None):
-        return (client or self.client).post(reverse("core:login"), {"username": who, "password": password})
+        return post_login(client or self.client, {"username": who, "password": password})
 
     def assertEntered(self, response, username):
         self.assertRedirects(response, reverse("core:dashboard"), fetch_redirect_response=False)

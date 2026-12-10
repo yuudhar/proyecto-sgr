@@ -9,6 +9,46 @@ from organization.models import Delegation, Item, Officer
 
 PASSWORD = "Hola123!"
 
+# v56: clave fija de la app autenticadora para las pruebas que entran por el formulario.
+MFA_TEST_SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
+
+
+def mfa_code(user, secret=None):
+    """El código que mostraría la app ahora. Olvida el último código usado para poder entrar varias veces seguidas."""
+    from core import mfa
+
+    if secret is None:
+        profile = mfa.profile_of(user)
+        secret = profile.mfa_secret if profile and profile.mfa_secret else MFA_TEST_SECRET
+    mfa.forget_used(user, secret)
+    return mfa.code_at(secret)
+
+
+def enroll_mfa(user, secret=MFA_TEST_SECRET):
+    from core import mfa
+
+    return mfa.activate(user, secret)
+
+
+def post_login(client, data, path=None, follow=False):
+    """Ingreso por el formulario completo: usuario y contraseña y, si se pide, el código de la app (v56).
+
+    Si la cuenta aún no activa la verificación en dos pasos, se le activa con la clave de prueba.
+    """
+    from django.urls import reverse
+
+    from core import mfa
+
+    response = client.post(path or reverse("core:login"), data)
+    if response.status_code == 302 and response["Location"] == reverse("core:mfa"):
+        user = User.objects.get(pk=client.session["sgr_mfa_pendiente"]["u"])
+        if not mfa.enabled(user):
+            enroll_mfa(user)
+        response = client.post(reverse("core:mfa"), {"codigo": mfa_code(user)}, follow=follow)
+    elif follow and response.status_code == 302:
+        response = client.get(response["Location"], follow=True)
+    return response
+
 
 ALL_USERS = ("admin", "matias.cavieres", "matias.quiroz", "coordinacion1", "jefatura1", "consulta1")
 

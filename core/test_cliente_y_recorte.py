@@ -16,7 +16,7 @@ from core.clients import client_beneficiary, is_client, own_activities
 from core.models import AuditLog
 from core.test_realtime import open_socket
 from core.test_users import NEW_PASSWORD, UserTestCase
-from core.testing import PASSWORD, PortalTestCase
+from core.testing import PASSWORD, PortalTestCase, post_login
 from operations.models import Activity
 from organization.models import Beneficiary
 
@@ -132,7 +132,7 @@ class ClientLoginTests(PortalTestCase):
         self.assertRedirects(response, reverse("core:portal_home"))
 
     def test_the_staff_still_land_on_the_dashboard(self):
-        response = self.client.post(reverse("core:login"), {"username": "matias.cavieres", "password": PASSWORD})
+        response = post_login(self.client, {"username": "matias.cavieres", "password": PASSWORD})
         self.assertRedirects(response, reverse("core:dashboard"))
 
 
@@ -309,7 +309,7 @@ class ClientIsKeptInsideTheirPortalTests(ClientCase):
 
         self.assertEqual(
             set(ALLOWED_URL_NAMES),
-            {"login", "logout", "profile", "profile_photo", "portal_home", "portal_activities", "portal_activity"},
+            {"login", "logout", "mfa", "mfa_manage", "profile", "profile_photo", "portal_home", "portal_activities", "portal_activity"},
         )
 
     def test_the_staff_are_not_affected_by_the_middleware(self):

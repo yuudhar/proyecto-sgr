@@ -16,6 +16,8 @@ ALLOWED_URL_NAMES = frozenset(
     {
         "login",
         "logout",
+        "mfa",
+        "mfa_manage",
         "profile",
         "profile_photo",
         "portal_home",

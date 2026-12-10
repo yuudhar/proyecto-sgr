@@ -8,6 +8,10 @@ Sirve contra el servidor local o contra AWS; las contraseñas se leen del entorn
     python tools/ensayo/ensayo_revision.py --url http://127.0.0.1:8000
 
 Hace cambios reales (crea y archiva registros marcados «ENSAYO») y deja el resto de los datos como estaban.
+
+Verificación en dos pasos (v56): si una cuenta todavía no la activa, el ensayo la activa leyendo la clave escrita
+bajo el QR y la guarda en el archivo de --claves-mfa (por omisión ~/.sgr_ensayo_mfa.json, fuera del repositorio);
+en los ingresos siguientes calcula el código con esa clave.
 """
 
 import argparse
@@ -47,6 +51,34 @@ def clave_de(alias):
     if not clave:
         sys.exit(f"Falta la contraseña de {alias}: define SGR_REVISION_PASSWORD (o SGR_PASSWORD_{alias.upper()}).")
     return clave
+
+
+def codigo_totp(clave, cuando=None):
+    """Código de 6 dígitos de una app autenticadora (RFC 6238), para completar la verificación en dos pasos."""
+    import base64
+    import hashlib
+    import hmac
+
+    clave = clave.replace(" ", "").upper()
+    llave = base64.b32decode(clave + "=" * (-len(clave) % 8))
+    contador = int((time.time() if cuando is None else cuando) // 30)
+    resumen = hmac.new(llave, struct.pack(">Q", contador), hashlib.sha1).digest()
+    corte = resumen[-1] & 0x0F
+    return f"{(struct.unpack('>I', resumen[corte:corte + 4])[0] & 0x7FFFFFFF) % 1000000:06d}"
+
+
+def leer_claves_mfa(ruta):
+    try:
+        return json.loads(Path(ruta).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def guardar_clave_mfa(ruta, base, alias, clave):
+    claves = leer_claves_mfa(ruta)
+    claves[f"{base}|{alias}"] = clave
+    Path(ruta).write_text(json.dumps(claves, indent=1), encoding="utf-8")
+    os.chmod(ruta, 0o600)
 
 
 def rut_valido(numero):
@@ -130,7 +162,27 @@ class Ensayo:
         pg.fill("#id_password", clave_de(alias))
         pg.click("button[type=submit]")
         pg.wait_for_load_state("networkidle")
+        if "/verificacion/" in pg.url:
+            self.segundo_paso(pg, alias)
         assert "/accounts/login" not in pg.url and pg.query_selector("#id_password") is None, f"{alias} no pudo ingresar"
+
+    def segundo_paso(self, pg, alias):
+        ruta = self.args.claves_mfa
+        clave_escrita = pg.query_selector(".mfa-secret")
+        if clave_escrita is not None:  # primer ingreso: se activa con la clave escrita bajo el QR
+            clave = clave_escrita.inner_text().replace(" ", "")
+            guardar_clave_mfa(ruta, self.base, alias, clave)
+        else:
+            clave = leer_claves_mfa(ruta).get(f"{self.base}|{alias}")
+            assert clave, f"{alias} ya activó la verificación en dos pasos y su clave no está en {ruta}"
+        pg.fill("#codigo", codigo_totp(clave))
+        pg.click("button[type=submit]")
+        pg.wait_for_load_state("networkidle")
+        if "/verificacion/" in pg.url and pg.query_selector("[data-form-error]"):  # el código ya se usó: esperar al siguiente
+            pg.wait_for_timeout(31000)
+            pg.fill("#codigo", codigo_totp(clave))
+            pg.click("button[type=submit]")
+            pg.wait_for_load_state("networkidle")
 
     def foto(self, pg, nombre):
         if not self.capturas:
@@ -1576,6 +1628,7 @@ def main():
     ap.add_argument("--descargas", default="", help="Carpeta temporal para los Excel descargados")
     ap.add_argument("--sin-verificar-tls", action="store_true", help="Acepta un certificado que el navegador no reconoce")
     ap.add_argument("--depurar", action="store_true", help="Agrega la línea de código a cada fallo")
+    ap.add_argument("--claves-mfa", default=str(Path.home() / ".sgr_ensayo_mfa.json"), help="Archivo donde se guardan las claves de verificación en dos pasos de las cuentas del ensayo")
     args = ap.parse_args()
     for alias in CUENTAS:
         clave_de(alias)

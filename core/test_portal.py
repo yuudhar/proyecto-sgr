@@ -10,7 +10,7 @@ from django.utils import timezone
 from core import ui
 from core.crud import registry
 from core.models import AuditLog
-from core.testing import ALL_USERS, PASSWORD, PortalTestCase
+from core.testing import ALL_USERS, PASSWORD, PortalTestCase, post_login
 from core.views import safe_cell
 from evidence.models import Evidence, Validation
 from operations.models import Activity, Commitment, Followup, ManagementType
@@ -27,9 +27,7 @@ class LoginTests(PortalTestCase):
         self.assertContains(response, "Contraseña")
 
     def test_valid_credentials_go_to_dashboard(self):
-        response = self.client.post(
-            reverse("core:login"), {"username": "matias.cavieres", "password": PASSWORD}
-        )
+        response = post_login(self.client, {"username": "matias.cavieres", "password": PASSWORD})
         self.assertRedirects(response, reverse("core:dashboard"))
 
     def test_wrong_password_shows_error_and_keeps_user_out(self):
@@ -70,9 +68,8 @@ class LoginTests(PortalTestCase):
         self.assertRedirects(response, reverse("core:dashboard"))
 
     def test_next_parameter_never_leaves_the_site(self):
-        response = self.client.post(
-            reverse("core:login") + "?next=https://ejemplo.invalid/",
-            {"username": "admin", "password": PASSWORD},
+        response = post_login(
+            self.client, {"username": "admin", "password": PASSWORD}, path=reverse("core:login") + "?next=https://ejemplo.invalid/"
         )
         self.assertRedirects(response, reverse("core:dashboard"))
 

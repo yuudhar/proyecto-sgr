@@ -11,7 +11,7 @@ from django.test import Client, SimpleTestCase
 from django.urls import reverse
 
 from core.crud import PAGE_SIZE, PAGE_SIZES
-from core.testing import PASSWORD, PortalTestCase
+from core.testing import PASSWORD, PortalTestCase, post_login
 from organization.models import Beneficiary
 
 
@@ -48,7 +48,7 @@ class AuthRoutesTests(PortalTestCase):
         response = self.client.get("/accounts/login/")
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "registration/login.html")
-        response = self.client.post("/accounts/login/", {"username": "admin", "password": PASSWORD})
+        response = post_login(self.client, {"username": "admin", "password": PASSWORD}, path="/accounts/login/")
         self.assertRedirects(response, reverse("core:dashboard"))
 
     def test_accounts_login_wrong_password_uses_the_portal_wording(self):
@@ -97,9 +97,7 @@ class AuthRoutesTests(PortalTestCase):
 class AccessFlowTests(PortalTestCase):
 
     def test_valid_credentials_let_the_user_in(self):
-        response = self.client.post(
-            reverse("core:login"), {"username": "matias.cavieres", "password": PASSWORD}, follow=True
-        )
+        response = post_login(self.client, {"username": "matias.cavieres", "password": PASSWORD}, follow=True)
         self.assertRedirects(response, reverse("core:dashboard"))
         self.assertEqual(response.context["user"].username, "matias.cavieres")
         self.assertTrue(response.context["user"].is_authenticated)
@@ -118,9 +116,7 @@ class AccessFlowTests(PortalTestCase):
 
     def test_after_login_the_visitor_lands_on_the_address_they_wanted(self):
         target = reverse("core:atencion")
-        response = self.client.post(
-            f"{reverse('core:login')}?next={target}", {"username": "admin", "password": PASSWORD}
-        )
+        response = post_login(self.client, {"username": "admin", "password": PASSWORD}, path=f"{reverse('core:login')}?next={target}")
         self.assertRedirects(response, target, fetch_redirect_response=False)
 
     def test_the_dashboard_is_only_for_users_with_a_session(self):
@@ -211,13 +207,13 @@ class SessionValueTests(PortalTestCase):
         self.client.post(reverse("core:logout"))
         self.assertNotIn("dashboard_visits", self.client.session)
         self.assertNotIn("page_size", self.client.session)
-        self.client.post(reverse("core:login"), {"username": "admin", "password": PASSWORD})
+        post_login(self.client, {"username": "admin", "password": PASSWORD})
         response = self.client.get(reverse("core:dashboard"))
         self.assertEqual(response.context["visits"], 1)
         self.assertEqual(self.client.get(reverse("core:beneficiarios_list")).context["page_size"], PAGE_SIZE)
 
     def test_the_session_cookie_only_carries_a_key_not_the_data(self):
-        self.client.post(reverse("core:login"), {"username": "admin", "password": PASSWORD})
+        post_login(self.client, {"username": "admin", "password": PASSWORD})
         self.client.get(reverse("core:dashboard"))
         cookie = self.client.cookies[settings.SESSION_COOKIE_NAME]
         self.assertNotIn("dashboard_visits", cookie.value)

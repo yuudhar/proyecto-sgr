@@ -1,0 +1,45 @@
+{% extends "registration/auth_base.html" %}
+
+{% block title %}Verificación en dos pasos{% endblock %}
+{% block auth_step %}<p class="login-step">Paso 2 de 2</p>{% endblock %}
+{% block auth_title %}{% if enrolling %}Activa la verificación en dos pasos{% else %}Escribe tu código{% endif %}{% endblock %}
+{% block auth_lead %}{% if enrolling %}Tu cuenta ({{ account }}) necesita un segundo paso para entrar. Se configura una sola vez.{% else %}Abre la app autenticadora de tu celular y escribe el código de 6 dígitos de {{ account }}.{% endif %}{% endblock %}
+
+{% block auth_body %}
+{% if enrolling %}
+<ol class="mfa-steps">
+  <li>Instala en tu celular una app autenticadora, como <strong>Google Authenticator</strong> o <strong>Microsoft Authenticator</strong>.</li>
+  <li>En la app, elige agregar una cuenta y escanea este código QR.</li>
+  <li>Escribe abajo el código de 6 dígitos que aparece en la app.</li>
+</ol>
+<figure class="mfa-qr">
+  {{ qr }}
+  <figcaption>¿No puedes escanearlo? Escribe esta clave en la app: <code class="mfa-secret">{{ secret_grouped }}</code></figcaption>
+</figure>
+{% endif %}
+
+{% if error %}
+<div class="alert alert-danger d-flex gap-2" role="alert">
+  <i class="bi bi-x-octagon-fill" aria-hidden="true"></i>
+  <p class="mb-0" data-form-error>{{ error }}</p>
+</div>
+{% endif %}
+
+<form method="post" data-once>
+  {% csrf_token %}
+  <div class="mb-4">
+    <label class="form-label" for="codigo">Código de 6 dígitos</label>
+    <input class="form-control form-control-lg mfa-code{% if error %} is-invalid{% endif %}" type="text" id="codigo" name="codigo"
+           {% if enrolling %}inputmode="numeric" pattern="[0-9 ]{6,7}" maxlength="7"{% else %}maxlength="12" autocapitalize="characters"{% endif %} autocomplete="one-time-code" required autofocus
+           aria-describedby="codigo-ayuda">
+    <div class="form-text" id="codigo-ayuda">El código cambia cada 30 segundos.{% if not enrolling %} Si perdiste el celular, escribe uno de tus códigos de respaldo (por ejemplo ABCDE-FGH23).{% endif %}</div>
+  </div>
+  <button type="submit" class="btn btn-primary w-100"><i class="bi bi-shield-check" aria-hidden="true"></i> {% if enrolling %}Activar y entrar{% else %}Verificar y entrar{% endif %}</button>
+</form>
+<form method="post" class="auth-links">
+  {% csrf_token %}
+  <input type="hidden" name="accion" value="cancelar">
+  <button type="submit" class="btn btn-link p-0">Volver a ingresar con otra cuenta</button>
+</form>
+{% if not enrolling %}<p class="muted small mt-3">¿Perdiste el celular y no tienes códigos de respaldo? Pide a un administrador del sistema que restablezca tu verificación en dos pasos.</p>{% endif %}
+{% endblock %}

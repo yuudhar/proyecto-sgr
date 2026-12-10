@@ -126,6 +126,18 @@ Los roles de la tabla siguiente son los que usan las pruebas automáticas y la g
 | `cliente1` | Cliente (Marta Villarroel Cáceres): portal con solo sus datos y sus atenciones |
 | `cliente2` | Cliente (Carla Muñoz): portal con solo sus datos y sus atenciones |
 
+### Verificación en dos pasos (v56)
+
+Después de la contraseña, el sistema pide el código de 6 dígitos de una app autenticadora del celular (Google Authenticator, Microsoft Authenticator u otra compatible con TOTP). El código cambia cada 30 segundos y no se puede usar dos veces.
+
+- **Obligatoria para las cuentas internas** (todas menos el perfil Cliente). En el primer ingreso se muestra un QR y la clave escrita; se escanea con la app, se escribe el código y queda activada. Para el perfil Cliente es opcional y se activa en *Mi perfil › Verificación en dos pasos*.
+- **Cambiar de celular:** *Mi perfil › Verificación en dos pasos › Cambiar de celular*, escribiendo primero el código de la app actual.
+- **Códigos de respaldo:** al activarla (y en *Mi perfil › Verificación en dos pasos › Ver códigos de respaldo*, con el código actual de la app) se muestran diez códigos como `ABCDE-FGH23`. Cada uno sirve **una sola vez** en lugar del código de la app, en la web y en la app móvil. *Renovar códigos* invalida los anteriores. No se guardan en la base: se calculan con `SECRET_KEY` y la clave de la app, y cada uso queda en la auditoría.
+- **Si se pierde el celular sin códigos de respaldo:** un administrador la restablece con `python manage.py restablecer_verificacion <usuario> --por <su_usuario>` o con la acción del panel de Django (*Perfiles de usuario*). En el siguiente ingreso la persona la configura otra vez. Todo queda en la auditoría.
+- **Cinco códigos equivocados** bloquean el ingreso de esa cuenta 15 minutos, igual que las contraseñas.
+- **La app móvil también la pide:** si la cuenta la tiene activa, la app muestra el campo del código. Una cuenta interna que aún no la activa debe entrar primero a la web.
+- **Configuración:** `SGR_MFA_OBLIGATORIO=False` en el `.env` la deja opcional para todos (útil para un ensayo local). `SGR_MFA_EMISOR` cambia el nombre que aparece en la app (por omisión «SGR La Serena»).
+
 ### Recuperar la contraseña
 
 En la pantalla de ingreso, *¿Olvidaste tu contraseña?*:
@@ -199,6 +211,28 @@ Cada cargo tiene una **descripción** y una lista de **funciones**, según el de
 - `python manage.py corregir_datos_revision --aplicar` guarda los cambios. Se puede repetir sin problema. Después de corregir, no se debe volver a correr `cargar_datos_revision`.
 - Para crear las cuentas `editor_b` y `admin_b` de la Delegación Sur se entrega la contraseña con `--password` o con la variable `SGR_REVISION_PASSWORD`. Desde la v46, las cartas, ausencias y ajustes de Sur quedan registrados por `admin_b`. Desde la v49, el paso `periodos` reparte los períodos anuales en trimestres (metas, cartas, ajustes e indicadores incluidos), así los cambios de trimestre se pueden crear por pantalla. Desde la v47, el paso `restos` repara también los registros de pruebas hechas a mano que la auditoría marca (atenciones, gestiones, compromisos, evidencias e identificadores). Desde la v55, el paso `avance` da a las metas de atenciones de 2026 un objetivo trimestral creíble (15 a 24) con las atenciones y evidencias aprobadas que explican su avance, y deja la meta de `editor_a` del trimestre en curso a una evidencia del verde (tarda unos segundos en un equipo y algunos minutos en el servidor).
 
+### Compromisos que suman al resultado (v56, RF-020)
+
+Los compromisos de los que un funcionario es responsable suman a su resultado del período como un **ajuste** (la misma tabla Ajuste de las felicitaciones y los reclamos). La regla es la bonificación = `SGR_PESO_COMPROMISOS` × compromisos realizados a tiempo ÷ compromisos vencidos o realizados del período. Por ejemplo, con peso 10, quien realiza a tiempo 8 de 10 suma 8 puntos.
+
+- **Está apagado** (`SGR_PESO_COMPROMISOS=0`) hasta que la clienta fije el peso. Con 0 no se crea ningún ajuste ni cambia ningún cálculo.
+- «A tiempo» es realizado en la fecha comprometida o antes, según el historial de estados. Un compromiso que todavía está en plazo no cuenta.
+- Se actualiza solo al cambiar el estado, el responsable o la fecha de un compromiso. Además, cada día hábil corre `python manage.py bonificar_compromisos` (en `sgr-avisos.service`), porque un compromiso que vence sin realizarse cambia el resultado sin que nadie lo edite. Después de cambiar el peso conviene correrlo a mano.
+
+### Avisos por correo (v56)
+
+Cada día hábil a las 08:00, el temporizador `sgr-avisos.timer` corre `python manage.py enviar_avisos`. A cada cuenta interna activa con correo le llega un resumen de sus compromisos vencidos o por vencer (en los próximos `SGR_DIAS_POR_VENCER` días) y, si puede validar, de las evidencias de otras personas que esperan su revisión. Si no tiene nada pendiente, no se le escribe.
+
+- Se activa con `SGR_AVISOS_CORREO=True` y un servidor de correo en el `.env` (los mismos datos que la recuperación de contraseña). `SGR_URL_BASE` (por ejemplo `http://32.198.200.215`) arma los enlaces del correo.
+- `python manage.py enviar_avisos --simular` muestra a quién y qué se enviaría, sin enviar; `--usuario <cuenta>` lo limita a una cuenta.
+
+### Alertas de monitoreo (v56)
+
+Cada 10 minutos, el temporizador `sgr-vigilar.timer` corre `python manage.py vigilar`, que revisa que `/salud/` responda a través de Apache, la base de datos, la caché, el último respaldo (y su copia en S3, si está activa), el espacio libre en el disco y el antivirus (si está activo). Cuando un chequeo empieza a fallar escribe a `SGR_ALERTAS_CORREO`, recuerda cada `SGR_VIGILAR_REPETIR_HORAS` horas (6) si sigue mal y avisa cuando se normaliza. El resultado también queda en `journalctl -u sgr-vigilar`.
+
+- `python manage.py vigilar --probar-correo` envía un correo de prueba a las direcciones configuradas.
+- `deploy/instalar_tareas.sh` instala este temporizador y el de los avisos; `actualizar.sh` lo corre en cada despliegue.
+
 ### Respaldo y restauración
 
 El respaldo guarda la base de datos y los archivos subidos (evidencias y fotos). Cada respaldo son tres archivos con la misma marca de fecha y hora de Santiago (`sgr-AAAAMMDD-HHMMSS`) en `BACKUP_DIR` (por defecto `respaldos/`, y en AWS `/opt/sgr/respaldos`, que no se sube a git):
@@ -214,6 +248,7 @@ El respaldo guarda la base de datos y los archivos subidos (evidencias y fotos).
 - **Restaurar:** `python manage.py restaurar_respaldo sgr-AAAAMMDD-HHMMSS` solo muestra qué se haría; con `--confirmar` restaura. Antes de tocar nada comprueba las huellas y guarda una copia de seguridad del estado actual (`sgr-antes-de-restaurar-…`, que no se borra por antigüedad). `--sin-archivos` restaura solo la base. En el servidor, con el servicio detenido: `sudo systemctl stop sgr`, `sudo bash -c 'set -a; . /etc/sgr/sgr.env; set +a; sudo -E -u sgr /opt/sgr/venv/bin/python /opt/sgr/app/manage.py restaurar_respaldo <sello> --confirmar'` y `sudo systemctl start sgr`.
 - **Estado:** `/salud/` agrega `respaldo` (fecha y edad del último respaldo diario). Es informativo: un respaldo atrasado no hace caer el servicio.
 - La contraseña de la base nunca va en el comando: `mysqldump` y `mysql` la reciben por la variable de entorno `MYSQL_PWD`.
+- **Copia fuera del servidor (v56):** con `SGR_RESPALDO_S3=s3://<bucket>/sgr` en el `.env`, `respaldar` sube además los tres archivos a Amazon S3 con la CLI de AWS (cifrados con SSE-S3). Si la copia falla, el respaldo local queda hecho pero el comando termina con error, para que el temporizador y el monitoreo lo muestren. `python manage.py respaldar --subir <sello>` reintenta la copia de un respaldo que ya existe. Las credenciales no van en el `.env`: la instancia usa un rol de IAM con la política `deploy/al2023/politica_s3_respaldo.json` (solo `s3:PutObject` sobre esa carpeta). Cuánto tiempo se guardan en S3 lo decide una regla de ciclo de vida del bucket. Vacío = solo en el servidor, como hasta la v55.
 
 ### Ejemplo de configuración sin secretos
 
@@ -261,9 +296,21 @@ El sistema recibe dos tipos de archivos. Ninguno se guarda dentro de la base de 
 | Archivo de una evidencia | `Evidence.file_link` (`FileField`) | PDF, PNG, JPG, Word (`.docx`) o Excel (`.xlsx`) | 10 MB | `evidencias/AAAA/` |
 | Foto de perfil | `UserProfile.photo` (`ImageField`, requiere Pillow) | PNG o JPG | 2 MB | `fotos/` |
 
-Qué se revisa en el servidor (`check_upload` en `core/uploads.py`): que la extensión esté permitida, que el archivo no pese más del máximo, que no esté vacío y que el contenido corresponda a la extensión (no basta con que el nombre termine en `.pdf`). En la foto, además, `ImageField` con Pillow comprueba que sea una imagen real, no solo que empiece con la firma de una. El atributo `accept` del navegador solo orienta; la decisión es del servidor. El archivo se guarda con un nombre propio (el código de la evidencia o el usuario, más un número al azar), nunca con el que trae el computador de quien sube; el nombre original queda anotado en los metadatos de la evidencia.
+Qué se revisa en el servidor (`check_upload` en `core/uploads.py`): que la extensión esté permitida, que el archivo no pese más del máximo, que no esté vacío y que el contenido corresponda a la extensión (no basta con que el nombre termine en `.pdf`). En la foto, además, `ImageField` con Pillow comprueba que sea una imagen real, no solo que empiece con la firma de una. Desde la v56, si `SGR_ANTIVIRUS=clamd`, el archivo pasa además por el antivirus ClamAV antes de guardarse; si tiene un virus se rechaza con un mensaje (ver «Antivirus» más abajo). El atributo `accept` del navegador solo orienta; la decisión es del servidor. El archivo se guarda con un nombre propio (el código de la evidencia o el usuario, más un número al azar), nunca con el que trae el computador de quien sube; el nombre original queda anotado en los metadatos de la evidencia.
 
 Cómo se entregan: no hay ninguna URL pública hacia `media/`. Los archivos se abren solo por `evidence_file` y `profile_photo` (`core/views.py`), que piden sesión iniciada; la evidencia, además, el permiso de ver evidencias y estar dentro de la delegación activa. La carpeta `media/` está en `.gitignore`: no se sube a Git. En el servidor queda en `/opt/sgr/app/media` (o en `MEDIA_ROOT` si se define) y hay que respaldarla junto con la base de datos.
+
+**Antivirus (v56)**
+
+`core/antivirus.py` envía cada archivo subido al servicio `clamd` de ClamAV (comando INSTREAM, por su socket) antes de guardarlo. Se instala en el servidor con `sudo bash deploy/al2023/instalar_antivirus.sh`, que instala los paquetes, baja las firmas, da acceso al socket al usuario `sgr` y agrega al `.env`:
+
+```ini
+SGR_ANTIVIRUS=clamd
+SGR_ANTIVIRUS_SOCKET=/run/clamd.scan/clamd.sock
+SGR_ANTIVIRUS_ESTRICTO=False
+```
+
+Con `SGR_ANTIVIRUS` vacío no se revisa nada, igual que hasta la v55. Si clamd no responde, con `SGR_ANTIVIRUS_ESTRICTO=False` el archivo se acepta y queda una advertencia en el registro del servidor; con `True` se rechaza hasta que el antivirus vuelva. clamd necesita alrededor de 1,5 GB de RAM.
 
 **Qué pasa con un archivo cuando se reemplaza, se archiva o queda sin registro**
 
@@ -514,11 +561,14 @@ La app `movil/` (Flutter, Android) es para el Funcionario en terreno: entra con 
 
 | Método y ruta | Qué hace | Respuestas |
 |---|---|---|
-| `POST /api/v1/sesion/` | `{"usuario", "clave"}` → `{"token", "vence_en_horas", "persona"}` | 200; 400 sin datos; 401 usuario o clave incorrectos; 403 cuenta que no puede usar la app; 429 tras cinco intentos fallidos (15 minutos) |
+| `POST /api/v1/sesion/` | `{"usuario", "clave", "codigo"}` → `{"token", "vence_en_horas", "persona"}` | 200; 400 sin datos; 401 usuario o clave incorrectos, o falta el código o es incorrecto (`"requiere_codigo": true`); 403 cuenta que no puede usar la app, o cuenta interna que aún no activa la verificación en dos pasos (`"requiere_activacion": true`); 429 tras cinco intentos fallidos (15 minutos) |
 | `GET /api/v1/yo/` | Nombre, cargo y delegación de la cuenta | 200; 401 |
 | `GET /api/v1/compromisos/` | Compromisos de los que la persona es responsable, en su delegación (abiertos primero) | 200; 401; 403 |
+| `GET /api/v1/novedades/?desde=<fecha ISO>` | Desde esa fecha (por omisión, el último día; como máximo 30 días): revisiones de las evidencias propias y compromisos nuevos a cargo, más cuántos están vencidos y por vencer. Devuelve `ahora` para la próxima consulta | 200; 401 |
 | `GET /api/v1/compromisos/<id>/` | Detalle con su atención y sus evidencias (estado y observación de la revisión) | 200; 404 si no es suyo |
 | `POST /api/v1/compromisos/<id>/evidencias/` | Multipart con `archivo`: crea la evidencia, pendiente de revisión | 201; 400 archivo inválido; 404; 409 compromiso sin atención |
+
+**Aviso dentro de la app (v56):** la app consulta las novedades al abrirse, al volver a ella y cada minuto mientras está abierta. Muestra una campana con el número de novedades, un aviso abajo de la pantalla y una tarjeta con los compromisos vencidos o por vencer. No es una notificación push: con la app cerrada no llega nada. Para eso habría que crear un proyecto de Firebase de la municipalidad y agregar Firebase Cloud Messaging.
 
 Las peticiones llevan `Authorization: Bearer <token>`. El token vence a las `SGR_API_TOKEN_HOURS` horas (12 por omisión) y deja de servir si se cambia la clave o se desactiva la cuenta. Subir una evidencia pasa por las mismas validaciones, permisos y auditoría que la pantalla Evidencias. Apache ya envía `/api/` a Daphne con un límite de 12 MB por petición; no hay que cambiar nada en el servidor.
 
@@ -571,7 +621,7 @@ Todo lo de esta tabla lee y escribe en la base de datos del proyecto; nada es un
 
 | Función | Qué hace de verdad | Dónde comprobarlo |
 |---|---|---|
-| Login y sesión | Entra con usuario o correo y contraseña; rechaza la cuenta inactiva y no dice cuál dato falló. La sesión queda en la tabla `django_session` y al salir se borra. | Pantalla de ingreso; `accounts/test_backends.py`, `core/test_access_flow.py` |
+| Login y sesión | Entra con usuario o correo y contraseña; rechaza la cuenta inactiva y no dice cuál dato falló. La sesión queda en la tabla `django_session` y al salir se borra. Desde la v56 pide además el código de una app autenticadora (verificación en dos pasos, obligatoria para las cuentas internas). | Pantalla de ingreso; `accounts/test_backends.py`, `core/test_access_flow.py`, `core/test_mfa.py` |
 | Recuperar contraseña | Enlace firmado por Django que llega por correo: vale 1 hora, se usa una sola vez, la respuesta de la solicitud es siempre la misma y se mandan hasta 5 enlaces por hora a cada cuenta. El token no se guarda ni se audita; cada envío y cada cambio quedan en la auditoría. Un enlace inválido responde 400. | Tres pantallas de recuperación; `accounts/test_recovery.py` |
 | Contraseñas | Las revisan los validadores de Django (largo mínimo, no común, no solo números, no parecida a los datos del usuario) al crear usuarios, al cambiarla en *Mi perfil* y al recuperarla. | *Mi perfil*, *Control de usuarios*; `core/test_users.py`, `core/test_workspace.py` |
 | Roles y alcance | Cada rol trae su descripción, su alcance (su delegación o todas), su estado y su matriz de permisos. El menú, los botones y el servidor (403) siguen esa matriz. | Roles y permisos; `core/test_a1.py`, `core/test_permissions.py` |
@@ -586,6 +636,11 @@ Todo lo de esta tabla lee y escribe en la base de datos del proyecto; nada es un
 | Dashboard, Tablero e Informes | Calculan promedios y semáforos con las metas y los indicadores guardados; los informes se bajan en CSV o Excel. | Menú Resultados; `core/test_scope.py`, `core/test_portal.py` |
 | Auditoría | Cada alta, edición, archivo, exportación y recuperación guarda quién, cuándo y el valor anterior y el nuevo. | Menú Sistema, Auditoría; `core/test_edits.py`, `core/test_scope.py` |
 | Validaciones | Cada regla se revisa en la pantalla, con aviso de SweetAlert2, y otra vez en el servidor. | `core/test_rules.py`, `core/test_flash.py` |
+| Compromisos en el resultado (v56, RF-020) | Bonificación por compromisos realizados a tiempo, como un ajuste del período; apagada hasta fijar `SGR_PESO_COMPROMISOS`. | `python manage.py bonificar_compromisos`; `core/test_compromisos_indicador.py` |
+| Conservación de datos (v56, RNF-009) | Plazos por tipo de dato según la Ley 19.628; el comando informa y, con `--aplicar`, borra sesiones vencidas y archiva beneficiarios sin atenciones en el plazo (apagado hasta fijar `SGR_CONSERVAR_BENEFICIARIOS_ANIOS`). Política en [`docs/CONSERVACION_DATOS.md`](docs/CONSERVACION_DATOS.md). | `python manage.py conservar_datos`; `core/test_conservacion.py` |
+| Aviso en la app móvil (v56) | Campana con las revisiones de evidencias y los compromisos nuevos, consultada cada minuto mientras la app está abierta. | `core/test_api_novedades.py` |
+| Avisos por correo (v56) | Resumen diario de compromisos vencidos o por vencer y evidencias por revisar para cada cuenta interna con correo; necesita `SGR_AVISOS_CORREO=True` y un servidor de correo. | `python manage.py enviar_avisos --simular`; `core/test_avisos.py` |
+| Monitoreo (v56) | Chequeo cada 10 minutos del servicio, la base, la caché, los respaldos, el disco y el antivirus, con alerta por correo a `SGR_ALERTAS_CORREO`. | `python manage.py vigilar`; `core/test_vigilancia.py` |
 
 ### Simuladas o limitadas
 
@@ -596,12 +651,13 @@ Estas funciones existen y se pueden mostrar, pero con menos alcance que en un si
 | Correo de recuperación | Sin `EMAIL_HOST` en el `.env` el mensaje no sale: se imprime en la consola donde corre el servidor. Con `EMAIL_HOST` (Gmail, Mailtrap, Amazon SES u otro SMTP) se envía de verdad, en HTML con los colores del portal y el enlace. Las pruebas automáticas revisan el mensaje en memoria. | Configurar el SMTP en el `.env` del servidor y probarlo con `manage.py sendtestemail` (ver *Recuperar la contraseña*) |
 | Datos de la base | El sistema no trae datos ficticios por sí solo: lo que hay en la base son registros normales que se ven y editan en el portal o en phpMyAdmin. Para la revisión se cargan con `python manage.py cargar_datos_revision` (datos y seis cuentas de prueba, sin contraseñas en el repositorio). Las pruebas automáticas usan sus propios datos (`core/datos_prueba.py`) en una base temporal. | Respaldar la base con la exportación de phpMyAdmin |
 | Archivos de evidencia y fotos | Se suben a la carpeta de archivos del servidor (`MEDIA_ROOT`, por defecto `media/`; en AWS `/opt/sgr/app/media`), con un nombre propio. Se aceptan PDF, PNG, JPG, Word y Excel de hasta 10 MB (fotos: PNG o JPG de hasta 2 MB) y se revisa que el contenido corresponda a la extensión. Los metadatos (nombre original, tipo, tamaño y huella SHA-256) los arma el sistema. Los archivos no tienen dirección pública: se entregan solo a quien puede ver esa evidencia. | Respaldar la carpeta de archivos junto con la base de datos |
-| Indicadores | El avance, el cumplimiento y la ponderación se ingresan a mano en Indicadores. El semáforo sí se calcula con los umbrales del período. No se calculan solos desde las atenciones registradas. | Definir la fórmula de cada ítem |
+| Indicadores | El avance, el cumplimiento, la ponderación y el semáforo se calculan solos (`planning/calculation.py`) cada vez que cambia una atención, una evidencia, una validación, una meta o un período. Solo cuentan las atenciones con evidencia aprobada. La fórmula es la misma para todos los ítems: actividades válidas ÷ meta, con tope del período. | Si la clienta pide fórmulas distintas por ítem, definirlas una por una |
 | Base de datos | SQLite por defecto; MariaDB o MySQL se activa con `DB_ENGINE` en el `.env`. Las pruebas automáticas corren sobre SQLite. | Probar con el motor que use AWS (ya es MariaDB en el servidor) |
 | Diseño del municipio | Estilo inspirado en la Municipalidad de La Serena, con Arial, el rojo `#920000` que declara su sitio y el escudo oficial (en el ingreso, la recuperación y la franja de arriba). El pie de página dice que no es un sitio oficial. | Confirmar el código exacto del color con el manual de normas gráficas |
 
 ### Pendientes
 
+- **Activar en AWS lo de la v56** (cada parte queda apagada hasta configurarla en `/etc/sgr/sgr.env`): el servidor de correo para los avisos y las alertas, el bucket y el rol de IAM para la copia en S3 y ClamAV con `deploy/al2023/instalar_antivirus.sh` (necesita más memoria).
 - **Entrega (A4):** HTTPS con certificado en la URL final, etiqueta Git de la entrega, evidencias (capturas o video) tomadas sobre la URL real y pruebas de estrés sobre el servidor desplegado.
 - **Diagrama de la base de datos:** pasar los campos nuevos al diagrama; el script SQL en inglés v10 ya los trae, solo falta ejecutarlo en DBeaver.
 
@@ -614,6 +670,8 @@ Estas funciones existen y se pueden mostrar, pero con menos alcance que en un si
 | Rol (Role) | `alcance` (scope): `own` = su delegación, `all` = todas | `VARCHAR(10) NOT NULL DEFAULT 'own'` | `accounts_roleprofile.scope` |
 | Rol (Role) | `estado` (status): `active` o `inactive` | `VARCHAR(20) NOT NULL DEFAULT 'active'` | `accounts_roleprofile.status` |
 | Usuario (User) | `foto` (photo), v16: ruta del PNG o JPG subido | `VARCHAR(255) NULL` | `accounts_userprofile.photo` |
+| Usuario (User) | `clave_mfa` (mfa_secret), v56: clave de la app autenticadora en base32; vacía si no está activada | `VARCHAR(64) NOT NULL DEFAULT ''` | `accounts_userprofile.mfa_secret` |
+| Usuario (User) | `mfa_activada` (mfa_enabled_at), v56: fecha en que se activó la verificación en dos pasos | `DATETIME NULL` | `accounts_userprofile.mfa_enabled_at` |
 | Validación (Validation) | `Funcionario_id_verificador` ahora admite vacío, v16: lo deja vacío una revisión del Super Usuario | `INT NULL` | `evidence_validation.reviewer_officer_id` |
 | Evidencia (Evidence) | `file_link`, v16: sin cambio de tipo; ahora guarda la ruta del archivo subido | `VARCHAR(255) NOT NULL` | `evidence_evidence.file_link` |
 

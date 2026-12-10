@@ -13,6 +13,8 @@ class UserProfileInline(admin.StackedInline):
     can_delete = False
     fk_name = "user"
     extra = 0
+    exclude = ("mfa_secret",)
+    readonly_fields = ("mfa_enabled_at",)
     autocomplete_fields = ("officer",)
 
 
@@ -34,7 +36,22 @@ admin.site.register(User, UserAdmin)
 
 @admin.register(UserProfile)
 class UserProfileAdmin(SoftDeleteAdminMixin, admin.ModelAdmin):
-    list_display = ("user", "officer", "status")
+    list_display = ("user", "officer", "status", "mfa_enabled_at")
+    exclude = ("mfa_secret",)
+    readonly_fields = ("mfa_enabled_at",)
+    actions = ("reset_mfa",)
+
+    @admin.action(description="Restablecer la verificación en dos pasos (pedirá configurarla otra vez)")
+    def reset_mfa(self, request, queryset):
+        from core import mfa
+        from core.audit import log_event
+
+        done = 0
+        for profile in queryset.select_related("user"):
+            if mfa.deactivate(profile.user):
+                log_event(request.user, "Verificación en dos pasos restablecida", profile.user, previous="App autenticadora")
+                done += 1
+        self.message_user(request, f"Verificación en dos pasos restablecida en {done} cuenta(s).")
     search_fields = ("user__username", "officer__name")
     list_filter = ("status",)
     list_select_related = ("user", "officer")

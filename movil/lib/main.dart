@@ -1,5 +1,7 @@
 // SGR móvil: el funcionario en terreno revisa sus compromisos y sube fotos como evidencia.
 // La aprobación la hace Jefatura o Coordinación en la plataforma web; aquí se ve el resultado.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -69,8 +71,9 @@ class _PantallaIngresoState extends State<PantallaIngreso> {
   final _form = GlobalKey<FormState>();
   final _usuario = TextEditingController();
   final _clave = TextEditingController();
+  final _codigo = TextEditingController();
   final _servidor = TextEditingController(text: Api.instancia.servidor);
-  bool _enviando = false, _verClave = false, _verServidor = false;
+  bool _enviando = false, _verClave = false, _verServidor = false, _pideCodigo = false;
   String? _error;
 
   @override
@@ -86,11 +89,17 @@ class _PantallaIngresoState extends State<PantallaIngreso> {
       _error = null;
     });
     try {
-      await Api.instancia.iniciarSesion(_servidor.text, _usuario.text, _clave.text);
+      await Api.instancia.iniciarSesion(_servidor.text, _usuario.text, _clave.text, codigo: _codigo.text);
       if (!mounted) return;
       Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const PantallaCompromisos()));
     } on ApiError catch (e) {
-      setState(() => _error = e.mensaje);
+      setState(() {
+        _error = e.mensaje;
+        if (e.requiereCodigo) {
+          _pideCodigo = true;
+          _codigo.clear();
+        }
+      });
     } finally {
       if (mounted) setState(() => _enviando = false);
     }
@@ -146,6 +155,29 @@ class _PantallaIngresoState extends State<PantallaIngreso> {
                     onFieldSubmitted: (_) => _entrar(),
                     validator: (v) => (v ?? '').isEmpty ? 'Escribe tu clave.' : null,
                   ),
+                  if (_pideCodigo) ...[
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _codigo,
+                      autofocus: true,
+                      keyboardType: TextInputType.visiblePassword,
+                      textCapitalization: TextCapitalization.characters,
+                      maxLength: 12,
+                      autofillHints: const [AutofillHints.oneTimeCode],
+                      decoration: const InputDecoration(
+                        labelText: 'Código de la app autenticadora',
+                        helperText: 'Los 6 dígitos de tu app, o un código de respaldo si perdiste el celular.',
+                        prefixIcon: Icon(Icons.shield_outlined),
+                      ),
+                      onFieldSubmitted: (_) => _entrar(),
+                      validator: (v) {
+                        final limpio = (v ?? '').replaceAll(RegExp(r'[\s-]'), '');
+                        return RegExp(r'^(\d{6}|[A-Za-z0-9]{10})$').hasMatch(limpio)
+                            ? null
+                            : 'Escribe los 6 dígitos del código o un código de respaldo.';
+                      },
+                    ),
+                  ],
                   if (_verServidor) ...[
                     const SizedBox(height: 12),
                     TextFormField(
@@ -224,15 +256,92 @@ class PantallaCompromisos extends StatefulWidget {
   State<PantallaCompromisos> createState() => _PantallaCompromisosState();
 }
 
-class _PantallaCompromisosState extends State<PantallaCompromisos> {
+class _PantallaCompromisosState extends State<PantallaCompromisos> with WidgetsBindingObserver {
   List<Compromiso>? _lista;
   String? _error;
   bool _cargando = true;
+  final List<Novedad> _novedades = [];
+  int _sinLeer = 0;
+  int _vencidos = 0;
+  int _porVencer = 0;
+  Timer? _reloj;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _refrescar();
+    _revisarNovedades();
+    _reloj = Timer.periodic(const Duration(minutes: 1), (_) => _revisarNovedades());
+  }
+
+  @override
+  void dispose() {
+    _reloj?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState estado) {
+    if (estado == AppLifecycleState.resumed) _revisarNovedades();
+  }
+
+  Future<void> _revisarNovedades() async {
+    try {
+      final n = await Api.instancia.novedades();
+      if (!mounted) return;
+      setState(() {
+        _novedades.insertAll(0, n.lista);
+        if (_novedades.length > 30) _novedades.removeRange(30, _novedades.length);
+        _sinLeer += n.lista.length;
+        _vencidos = n.vencidos;
+        _porVencer = n.porVencer;
+      });
+      if (n.lista.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(n.lista.length == 1 ? n.lista.first.texto : 'Tienes ${n.lista.length} novedades.'),
+          action: SnackBarAction(label: 'Ver', onPressed: _verNovedades),
+          duration: const Duration(seconds: 6),
+        ));
+        _refrescar();
+      }
+    } on ApiError catch (e) {
+      if (e.sesionVencida && mounted) await volverAlIngreso(context, mensaje: e.mensaje);
+    } catch (_) {
+      // Sin conexión: se intenta de nuevo en el próximo minuto.
+    }
+  }
+
+  void _verNovedades() {
+    setState(() => _sinLeer = 0);
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (contexto) => SafeArea(
+        child: _novedades.isEmpty
+            ? const Padding(
+                padding: EdgeInsets.all(24),
+                child: Text('No hay novedades desde que abriste la app.', textAlign: TextAlign.center),
+              )
+            : ListView(shrinkWrap: true, children: [
+                for (final n in _novedades)
+                  ListTile(
+                    leading: Icon(n.tipo == 'evidencia' ? Icons.fact_check_outlined : Icons.assignment_ind_outlined, color: vino),
+                    title: Text(n.texto),
+                    subtitle: Text([n.detalle, n.fecha].where((t) => t.isNotEmpty).join('\n')),
+                    onTap: n.compromiso == null
+                        ? null
+                        : () async {
+                            Navigator.of(contexto).pop();
+                            await Navigator.of(context).push(
+                                MaterialPageRoute(builder: (_) => PantallaCompromiso(id: n.compromiso!, titulo: 'Compromiso')));
+                            _refrescar();
+                          },
+                  ),
+              ]),
+      ),
+    );
   }
 
   Future<void> _refrescar() async {
@@ -300,6 +409,15 @@ class _PantallaCompromisosState extends State<PantallaCompromisos> {
       appBar: AppBar(
         title: const Text('Mis compromisos'),
         actions: [
+          IconButton(
+            tooltip: 'Novedades',
+            onPressed: _verNovedades,
+            icon: Badge(
+              isLabelVisible: _sinLeer > 0,
+              label: Text('$_sinLeer'),
+              child: const Icon(Icons.notifications_outlined),
+            ),
+          ),
           IconButton(tooltip: 'Actualizar', icon: const Icon(Icons.refresh), onPressed: _cargando ? null : _refrescar),
           IconButton(
             tooltip: 'Cerrar sesión',
@@ -325,6 +443,18 @@ class _PantallaCompromisosState extends State<PantallaCompromisos> {
                         leading: const CircleAvatar(backgroundColor: vino, child: Icon(Icons.person, color: Colors.white)),
                         title: Text(persona.nombre, style: const TextStyle(fontWeight: FontWeight.bold)),
                         subtitle: Text([persona.cargo, persona.delegacion].where((t) => t.isNotEmpty).join(' · ')),
+                      ),
+                    ),
+                  if (_vencidos > 0 || _porVencer > 0)
+                    Card(
+                      color: _vencidos > 0 ? const Color(0xFFFBE9E7) : const Color(0xFFFFF8E1),
+                      child: ListTile(
+                        leading: Icon(_vencidos > 0 ? Icons.warning_amber_rounded : Icons.schedule, color: vino),
+                        title: Text([
+                          if (_vencidos > 0) '$_vencidos vencido(s)',
+                          if (_porVencer > 0) '$_porVencer por vencer',
+                        ].join(' · ')),
+                        subtitle: const Text('Compromisos a tu cargo que necesitan atención.'),
                       ),
                     ),
                   if (_error != null)

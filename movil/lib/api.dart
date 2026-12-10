@@ -9,10 +9,12 @@ import 'package:http/http.dart' as http;
 const servidorPorDefecto = 'http://32.198.200.215';
 
 class ApiError implements Exception {
-  ApiError(this.mensaje, {this.estado = 0});
+  ApiError(this.mensaje, {this.estado = 0, this.requiereCodigo = false});
   final String mensaje;
   final int estado;
-  bool get sesionVencida => estado == 401;
+  // v56: la cuenta tiene verificación en dos pasos y hay que mandar el código de la app autenticadora.
+  final bool requiereCodigo;
+  bool get sesionVencida => estado == 401 && !requiereCodigo;
   @override
   String toString() => mensaje;
 }
@@ -60,6 +62,26 @@ class Compromiso {
   final List<Evidencia> evidencias;
 }
 
+class Novedad {
+  Novedad(Map<String, dynamic> j)
+      : tipo = j['tipo'] ?? '',
+        texto = j['texto'] ?? '',
+        detalle = j['detalle'] ?? '',
+        compromiso = j['compromiso'] as int?,
+        fecha = j['fecha'] ?? '';
+  final String tipo, texto, detalle, fecha;
+  final int? compromiso;
+}
+
+class Novedades {
+  Novedades(Map<String, dynamic> j)
+      : lista = ((j['novedades'] as List?) ?? []).map((n) => Novedad(Map<String, dynamic>.from(n))).toList(),
+        vencidos = j['vencidos'] ?? 0,
+        porVencer = j['por_vencer'] ?? 0;
+  final List<Novedad> lista;
+  final int vencidos, porVencer;
+}
+
 class Api {
   Api._();
   static final Api instancia = Api._();
@@ -96,7 +118,7 @@ class Api {
     final mensaje = cuerpo is Map && cuerpo['error'] is String
         ? cuerpo['error'] as String
         : 'El servidor respondió con un error (${r.statusCode}).';
-    throw ApiError(mensaje, estado: r.statusCode);
+    throw ApiError(mensaje, estado: r.statusCode, requiereCodigo: cuerpo is Map && cuerpo['requiere_codigo'] == true);
   }
 
   Future<T> _conRed<T>(Future<T> Function() accion) async {
@@ -118,12 +140,16 @@ class Api {
     }
   }
 
-  Future<void> iniciarSesion(String direccion, String usuario, String clave) async {
+  Future<void> iniciarSesion(String direccion, String usuario, String clave, {String codigo = ''}) async {
     servidor = direccion.trim().isEmpty ? servidorPorDefecto : direccion.trim();
     final cuerpo = await _conRed(() async => _leer(await http.post(
           _url('sesion/'),
           headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
-          body: jsonEncode({'usuario': usuario.trim(), 'clave': clave}),
+          body: jsonEncode({
+            'usuario': usuario.trim(),
+            'clave': clave,
+            if (codigo.trim().isNotEmpty) 'codigo': codigo.replaceAll(RegExp(r'[\s-]'), '').toUpperCase(),
+          }),
         )));
     _token = cuerpo['token'];
     persona = Persona(Map<String, dynamic>.from(cuerpo['persona']));
@@ -137,6 +163,17 @@ class Api {
     persona = null;
     await _almacen.delete(key: 'token');
     await _almacen.delete(key: 'persona');
+    await _almacen.delete(key: 'novedades_desde');
+  }
+
+  /// v56: lo nuevo desde la última consulta (revisiones de evidencias y compromisos nuevos). Es un aviso dentro de
+  /// la app: se consulta al abrirla, al volver a ella y cada minuto mientras está abierta.
+  Future<Novedades> novedades() async {
+    final desde = await _almacen.read(key: 'novedades_desde');
+    final url = _url('novedades/').replace(queryParameters: desde == null ? null : {'desde': desde});
+    final cuerpo = await _conRed(() async => _leer(await http.get(url, headers: _cabeceras)));
+    if (cuerpo['ahora'] is String) await _almacen.write(key: 'novedades_desde', value: cuerpo['ahora']);
+    return Novedades(Map<String, dynamic>.from(cuerpo));
   }
 
   Future<List<Compromiso>> compromisos() async {

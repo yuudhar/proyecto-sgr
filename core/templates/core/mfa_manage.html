@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Verificación en dos pasos{% endblock %}
+
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1 class="page-title"><i class="bi bi-shield-lock" aria-hidden="true"></i>Verificación en dos pasos</h1>
+    <p class="page-sub">El código de una app autenticadora como segundo paso para entrar, además de tu contraseña.</p>
+  </div>
+</section>
+
+{% if error %}
+<div class="alert alert-danger d-flex gap-2" role="alert">
+  <i class="bi bi-x-octagon-fill" aria-hidden="true"></i>
+  <p class="mb-0" data-form-error>{{ error }}</p>
+</div>
+{% endif %}
+
+<section class="panel mfa-panel">
+  <div class="panel-body">
+  {% if configuring %}
+    <h2 class="panel-title mb-3">Configura tu app autenticadora</h2>
+    <ol class="mfa-steps">
+      <li>Abre en tu celular una app autenticadora, como <strong>Google Authenticator</strong> o <strong>Microsoft Authenticator</strong>.</li>
+      <li>Agrega una cuenta y escanea este código QR.</li>
+      <li>Escribe el código de 6 dígitos que aparece en la app.</li>
+    </ol>
+    <figure class="mfa-qr">
+      {{ qr }}
+      <figcaption>¿No puedes escanearlo? Escribe esta clave en la app: <code class="mfa-secret">{{ secret_grouped }}</code></figcaption>
+    </figure>
+    <form method="post" data-once class="mfa-form">
+      {% csrf_token %}
+      <input type="hidden" name="accion" value="confirmar">
+      <label class="form-label" for="codigo">Código de 6 dígitos</label>
+      <input class="form-control form-control-lg mfa-code{% if error %} is-invalid{% endif %}" type="text" id="codigo" name="codigo" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required autofocus>
+      <div class="form-actions form-actions-flush">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-shield-check" aria-hidden="true"></i> Confirmar</button>
+      </div>
+    </form>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="accion" value="cancelar">
+      <button type="submit" class="btn btn-link p-0">Cancelar{% if is_on %} y seguir con mi app actual{% endif %}</button>
+    </form>
+  {% elif backup %}
+    <h2 class="panel-title mb-2">Tus códigos de respaldo</h2>
+    <p>Si pierdes el celular, puedes entrar con uno de estos códigos en vez del de la app. <strong>Cada uno sirve una sola vez.</strong> Anótalos o imprímelos y guárdalos en un lugar seguro.</p>
+    <ul class="mfa-backup" aria-label="Códigos de respaldo">
+      {% for code, used in backup %}<li{% if used %} class="is-used"{% endif %}><code>{{ code }}</code>{% if used %} <span class="visually-hidden">(usado)</span><small>usado</small>{% endif %}</li>{% endfor %}
+    </ul>
+    <div class="form-actions form-actions-flush">
+      <button type="button" class="btn btn-outline-secondary" data-print><i class="bi bi-printer" aria-hidden="true"></i> Imprimir</button>
+      <a class="btn btn-primary" href="{% url 'core:profile' %}">Listo, ya los guardé</a>
+    </div>
+  {% elif is_on %}
+    <p><span class="badge text-bg-success"><i class="bi bi-shield-check" aria-hidden="true"></i> Activada</span>{% if enabled_at %} desde el {{ enabled_at|date:"d/m/Y" }}{% endif %}.</p>
+    {% if backup_left is not None %}<p>Códigos de respaldo sin usar: <strong>{{ backup_left }}</strong> de 10.</p>{% endif %}
+    <p class="muted">Para ver tus códigos de respaldo, cambiar de celular o desactivarla, primero escribe el código que muestra ahora tu app.</p>
+    <form method="post" data-once class="mfa-form">
+      {% csrf_token %}
+      <label class="form-label" for="codigo_actual">Código actual de tu app</label>
+      <input class="form-control form-control-lg mfa-code{% if error %} is-invalid{% endif %}" type="text" id="codigo_actual" name="codigo_actual" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required>
+      <div class="form-actions form-actions-flush">
+        <button type="submit" name="accion" value="codigos" class="btn btn-outline-primary"><i class="bi bi-key" aria-hidden="true"></i> Ver códigos de respaldo</button>
+        <button type="submit" name="accion" value="renovar" class="btn btn-outline-primary"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Renovar códigos</button>
+        <button type="submit" name="accion" value="configurar" class="btn btn-primary"><i class="bi bi-phone" aria-hidden="true"></i> Cambiar de celular</button>
+        {% if not is_required %}<button type="submit" name="accion" value="desactivar" class="btn btn-outline-danger"><i class="bi bi-shield-x" aria-hidden="true"></i> Desactivar</button>{% endif %}
+      </div>
+    </form>
+    {% if is_required %}<p class="muted small mt-3">Para tu cuenta es obligatoria. Si perdiste el celular, entra con un código de respaldo o pide a un administrador que la restablezca.</p>{% endif %}
+  {% else %}
+    <p><span class="badge text-bg-secondary">Desactivada</span></p>
+    <form method="post">
+      {% csrf_token %}
+      <button type="submit" name="accion" value="configurar" class="btn btn-primary"><i class="bi bi-shield-plus" aria-hidden="true"></i> Activar</button>
+    </form>
+  {% endif %}
+  </div>
+</section>
+{% endblock %}

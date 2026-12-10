@@ -26,12 +26,12 @@ from django.utils.crypto import constant_time_compare, salted_hmac
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from core import login_limit, ui
+from core import login_limit, mfa, ui
 from core.access import request_officer
 from core.audit import log_event
 from core.clients import is_client
 from core.crud import CrudCreateView, registry
-from evidence.models import Evidence
+from evidence.models import Evidence, Validation
 from operations.models import Commitment
 
 TOKEN_SALT = "sgr.api.v1"
@@ -39,8 +39,8 @@ LOGIN_LIMIT = login_limit.LIMIT  # intentos fallidos seguidos por cuenta y direc
 LOGIN_WINDOW = login_limit.WINDOW  # segundos que dura el bloqueo
 
 
-def error(message, status):
-    return JsonResponse({"error": message}, status=status)
+def error(message, status, **extra):
+    return JsonResponse({"error": message, **extra}, status=status)
 
 
 # ------------------------------------------------------------------------------------------------------------------
@@ -177,7 +177,11 @@ def client_ip(request):
 @csrf_exempt
 @require_POST
 def login(request):
-    """POST {usuario, clave} → {token, vence_en_horas, persona}. Cinco intentos fallidos bloquean 15 minutos."""
+    """POST {usuario, clave[, codigo]} → {token, vence_en_horas, persona}. Cinco intentos fallidos bloquean 15 minutos.
+
+    Si la cuenta tiene la verificación en dos pasos, sin «codigo» (o con uno equivocado) responde 401 con
+    «requiere_codigo»; si le es obligatoria y aún no la activa, 403 con «requiere_activacion».
+    """
     try:
         body = json.loads(request.body or b"{}") if request.content_type == "application/json" else request.POST
     except ValueError:
@@ -196,6 +200,23 @@ def login(request):
         log_event(user, "Acceso a la app móvil rechazado", user, new="La cuenta no puede subir evidencias")
         return error("Esta cuenta no puede usar la app.", 403)
     login_limit.clear(request, username, scope="api")
+    # v56: la verificación en dos pasos también vale para la app.
+    if mfa.enabled(user):
+        code = str(body.get("codigo", "")).strip()[:16]
+        if not code:
+            return error("Escribe el código de 6 dígitos de tu app autenticadora.", 401, requiere_codigo=True)
+        if login_limit.blocked(request, username, scope="api-mfa"):
+            return error("Demasiados códigos equivocados. Espera 15 minutos y vuelve a intentarlo.", 429)
+        if not mfa.check_login(user, code):
+            login_limit.failed(request, username, scope="api-mfa")
+            return error("El código no es correcto o ya se usó. Escribe el que muestra ahora tu app.", 401, requiere_codigo=True)
+        login_limit.clear(request, username, scope="api-mfa")
+    elif mfa.required(user):
+        return error(
+            "Primero activa la verificación en dos pasos ingresando a la web del SGR; después vuelve a la app.",
+            403,
+            requiere_activacion=True,
+        )
     log_event(user, "Inicio de sesión en la app móvil", user)
     return JsonResponse(
         {"token": make_token(user), "vence_en_horas": settings.API_TOKEN_HOURS, "persona": person(user)}
@@ -250,3 +271,92 @@ def upload_evidence(request, pk):
     except IntegrityError:
         return error("No se pudo guardar la evidencia. Inténtalo de nuevo.", 409)
     return JsonResponse({"evidencia": evidence_data(evidence)}, status=201)
+
+
+# ------------------------------------------------------------------------------------------------------------------
+# v56: novedades para el aviso dentro de la app
+# ------------------------------------------------------------------------------------------------------------------
+NEWS_MAX_DAYS = 30
+NEWS_LIMIT = 20
+NEWS_DECISION = {"approved": "aprobada", "rejected": "rechazada", "flagged": "observada"}  # «la evidencia quedó…»
+
+
+def news_since(raw):
+    """La fecha «desde» que manda la app (ISO 8601); por omisión, el último día. No más de 30 días atrás."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+    from django.utils.dateparse import parse_datetime
+
+    now = timezone.now()
+    since = parse_datetime(raw or "") if raw else None
+    if since is not None and timezone.is_naive(since):
+        since = timezone.make_aware(since)
+    if since is None:
+        since = now - timedelta(days=1)
+    return max(min(since, now), now - timedelta(days=NEWS_MAX_DAYS)), now
+
+
+@api_view
+@require_GET
+def news(request):
+    """Lo nuevo para la persona desde «desde»: revisiones de sus evidencias y compromisos nuevos a su cargo.
+
+    También trae cuántos compromisos están vencidos o por vencer. La app lo pide al abrirse y cada minuto mientras
+    está abierta, y guarda «ahora» para la próxima consulta. Es un aviso dentro de la app, no una notificación push.
+    """
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from core.commitments import DUE_SOON_DAYS
+
+    since, now = news_since(request.GET.get("desde"))
+    officer = request_officer(request)
+    mine = own_commitments(request)
+    by_activity = {}
+    for commitment in mine:
+        activity = getattr(commitment, "origin_activity", None)
+        if activity is not None:
+            by_activity[activity.pk] = commitment
+    items = []
+    reviews = (
+        Validation.objects.filter(
+            deleted_at__isnull=True,
+            date__gt=since,
+            evidence__deleted_at__isnull=True,
+            evidence__author_officer=officer,
+            evidence__activity__delegation_id=officer.delegation_id,
+        )
+        .select_related("evidence")
+        .order_by("-date", "-pk")[:NEWS_LIMIT]
+    )
+    for review in reviews:
+        commitment = by_activity.get(review.evidence.activity_id)
+        text = f"Tu evidencia {review.evidence.unique_code} quedó {NEWS_DECISION.get(review.decision, review.get_decision_display().lower())}."
+        items.append({
+            "tipo": "evidencia",
+            "texto": text,
+            "detalle": review.notes or "",
+            "compromiso": commitment.pk if commitment else None,
+            "fecha": timezone.localtime(review.date).strftime("%d/%m/%Y %H:%M"),
+            "_orden": review.date,
+        })
+    for commitment in mine.filter(created_at__gt=since).order_by("-created_at")[:NEWS_LIMIT]:
+        items.append({
+            "tipo": "compromiso",
+            "texto": f"Nuevo compromiso a tu cargo: {commitment.requester}, para el {ui.fmt_date(commitment.due_date)}.",
+            "detalle": commitment.description or "",
+            "compromiso": commitment.pk,
+            "fecha": timezone.localtime(commitment.created_at).strftime("%d/%m/%Y %H:%M"),
+            "_orden": commitment.created_at,
+        })
+    items.sort(key=lambda item: item.pop("_orden"), reverse=True)
+    today = timezone.localdate()
+    open_ones = mine.exclude(status=Commitment.Status.FULFILLED)
+    return JsonResponse({
+        "ahora": now.isoformat(),
+        "novedades": items[:NEWS_LIMIT],
+        "vencidos": open_ones.filter(due_date__lt=today).count(),
+        "por_vencer": open_ones.filter(due_date__gte=today, due_date__lte=today + timedelta(days=DUE_SOON_DAYS)).count(),
+    })

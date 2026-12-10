@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Tus pendientes en el SGR</title>
+</head>
+<body style="margin:0; padding:0; background-color:#f3f2ef;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f3f2ef;">
+    <tr>
+      <td align="center" style="padding:28px 12px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px; background-color:#ffffff; border:1px solid #dad7d1; border-radius:6px;">
+          <tr>
+            <td align="center" style="background-color:#920000; border-radius:6px 6px 0 0; padding:22px 24px;">
+              <div style="font-family:Arial, 'Liberation Sans', Helvetica, sans-serif; font-size:26px; font-weight:bold; letter-spacing:3px; color:#ffffff; line-height:1;">SGR</div>
+              <div style="font-family:Arial, 'Liberation Sans', Helvetica, sans-serif; font-size:13px; color:#f0d4d4; padding-top:6px;">Sistema de Gestión de Resultados</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px 32px 8px 32px; font-family:Arial, 'Liberation Sans', Helvetica, sans-serif; color:#26221f; font-size:15px; line-height:1.5;">
+              <p style="margin:0 0 14px 0; font-size:18px; font-weight:bold;">Hola {{ name }},</p>
+              <p style="margin:0 0 18px 0;">Este es el resumen de tus pendientes en el SGR.</p>
+              {% if overdue %}
+              <p style="margin:0 0 6px 0; font-weight:bold; color:#92191a;">Compromisos a tu cargo que ya vencieron ({{ summary.overdue|length }})</p>
+              <ul style="margin:0 0 18px 0; padding-left:20px;">
+                {% for row in overdue %}<li>{% if row.url %}<a href="{{ row.url }}" style="color:#920000;">{{ row.code }}</a>{% else %}{{ row.code }}{% endif %} · {{ row.requester }} · vencía el {{ row.due }}</li>{% endfor %}
+                {% if summary.overdue|length > max_rows %}<li>… y {{ summary.overdue|length|add:"-10" }} más.</li>{% endif %}
+              </ul>
+              {% endif %}
+              {% if due_soon %}
+              <p style="margin:0 0 6px 0; font-weight:bold; color:#6f4700;">Vencen en los próximos {{ days }} días ({{ summary.due_soon|length }})</p>
+              <ul style="margin:0 0 18px 0; padding-left:20px;">
+                {% for row in due_soon %}<li>{% if row.url %}<a href="{{ row.url }}" style="color:#920000;">{{ row.code }}</a>{% else %}{{ row.code }}{% endif %} · {{ row.requester }} · vence el {{ row.due }}</li>{% endfor %}
+                {% if summary.due_soon|length > max_rows %}<li>… y {{ summary.due_soon|length|add:"-10" }} más.</li>{% endif %}
+              </ul>
+              {% endif %}
+              {% if summary.to_review %}
+              <p style="margin:0 0 18px 0;"><strong>Evidencias esperando tu revisión:</strong> {{ summary.to_review }}.{% if review_url %} <a href="{{ review_url }}" style="color:#920000;">Revisarlas</a>{% endif %}</p>
+              {% endif %}
+              {% if home_url %}
+              <p style="margin:0 0 22px 0;"><a href="{{ home_url }}" style="display:inline-block; background-color:#920000; color:#ffffff; text-decoration:none; font-weight:bold; padding:10px 18px; border-radius:4px;">Entrar al SGR</a></p>
+              {% endif %}
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:0 32px 24px 32px; font-family:Arial, 'Liberation Sans', Helvetica, sans-serif; color:#5a554f; font-size:12px; line-height:1.5;">
+              Este correo lo envía el SGR cada día hábil solo cuando tienes algo pendiente.<br>{{ institution }}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

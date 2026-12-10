@@ -72,12 +72,18 @@ export function setUpSearchable(select) {
   select.setAttribute("aria-hidden", "true");
   select.after(wrapper);
 
-  // El rótulo del campo apunta al <select>; se redirige a la caja de texto.
-  const label = select.id ? document.querySelector(`label[for="${CSS.escape(select.id)}"]`) : null;
+  // El rótulo del campo apunta al <select>; se redirige a la caja de texto. Se busca dentro del mismo árbol del
+  // <select> y no en `document`: en las ventanas modales el formulario se arma antes de insertarlo en la página y,
+  // si se buscara en `document`, la caja quedaba sin nombre para el lector de pantalla (WCAG 1.3.1 y 4.1.2).
+  let root = select;
+  while (root.parentElement) root = root.parentElement;
+  const label = select.id ? root.querySelector(`label[for="${CSS.escape(select.id)}"]`) : null;
   if (label) {
     label.setAttribute("for", input.id);
     if (!label.id) label.id = `${id}_rotulo`;
     input.setAttribute("aria-labelledby", label.id);
+  } else {
+    input.setAttribute("aria-label", select.dataset.label || select.getAttribute("aria-label") || select.dataset.searchLabel || "Buscar en la lista");
   }
   const hint = select.getAttribute("aria-describedby");
   if (hint) input.setAttribute("aria-describedby", hint);

@@ -1,0 +1,22 @@
+{% autoescape off %}Hola {{ name }}:
+
+Este es el resumen de tus pendientes en el SGR.
+{% if overdue %}
+Compromisos a tu cargo que ya vencieron ({{ summary.overdue|length }}):
+{% for row in overdue %}- {{ row.code }} · {{ row.requester }} · vencía el {{ row.due }}{% if row.url %}
+  {{ row.url }}{% endif %}
+{% endfor %}{% if summary.overdue|length > max_rows %}… y {{ summary.overdue|length|add:"-10" }} más.
+{% endif %}{% endif %}{% if due_soon %}
+Compromisos a tu cargo que vencen en los próximos {{ days }} días ({{ summary.due_soon|length }}):
+{% for row in due_soon %}- {{ row.code }} · {{ row.requester }} · vence el {{ row.due }}{% if row.url %}
+  {{ row.url }}{% endif %}
+{% endfor %}{% if summary.due_soon|length > max_rows %}… y {{ summary.due_soon|length|add:"-10" }} más.
+{% endif %}{% endif %}{% if summary.to_review %}
+Evidencias de tu delegación esperando tu revisión: {{ summary.to_review }}.{% if review_url %}
+{{ review_url }}{% endif %}
+{% endif %}
+{% if home_url %}Entra al sistema: {{ home_url }}
+{% endif %}
+Este correo lo envía el SGR cada día hábil solo cuando tienes algo pendiente.
+{{ institution }}
+{% endautoescape %}

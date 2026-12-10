@@ -1,9 +1,12 @@
 """Carga de datos para la revisión (v36): comando reproducible, seis cuentas de prueba y diagrama de modelos."""
+import atexit
 import importlib.util
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from datetime import timedelta
 from io import BytesIO, StringIO
 from pathlib import Path
@@ -14,7 +17,7 @@ from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from openpyxl import load_workbook
 
@@ -71,6 +74,13 @@ def filas_exportadas(respuesta):
     return [fila for fila in filas[inicio + 1:] if fila[0] is not None]
 
 
+# v56: estas pruebas cargan, cuentan y borran archivos de MEDIA_ROOT. Cada proceso usa su propia carpeta temporal,
+# para no chocar con las pruebas que suben archivos en paralelo ni tocar la carpeta media/ del proyecto.
+MEDIA_PROPIA = override_settings(MEDIA_ROOT=tempfile.mkdtemp(prefix="sgr-media-revision-"))
+atexit.register(shutil.rmtree, MEDIA_PROPIA.options["MEDIA_ROOT"], ignore_errors=True)
+
+
+@MEDIA_PROPIA
 class RevisionTestCase(TestCase):
     """Base de datos vacía + una ejecución del comando (la misma que se hace en AWS)."""
 
@@ -741,6 +751,7 @@ class TeamAccountsTests(RevisionTestCase):
         self.assertEqual(Officer.objects.filter(name__in=["Matías Cavieres", "Matías Quiroz"]).count(), 2)
 
 
+@MEDIA_PROPIA
 class ResetTests(TestCase):
     """--reiniciar borra toda la base y la vuelve a cargar (con la corrección de datos al final)."""
 
