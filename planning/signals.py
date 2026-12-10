@@ -10,10 +10,10 @@ from django.db.models.signals import post_delete, post_save, pre_delete, pre_sav
 from django.dispatch import receiver
 
 from evidence.models import Evidence, Validation
-from operations.models import Activity
+from operations.models import Activity, Commitment
 from organization.models import Item
 
-from . import calculation, feedback
+from . import calculation, commitment_bonus, feedback
 from .models import Absence, Feedback, Goal, Period
 
 
@@ -224,3 +224,37 @@ def feedback_deleted(sender, instance, **kwargs):
     if adjustment_id:
         run_later(feedback.discard, adjustment_id)
     run_later(sync_feedback_pairs, {(instance.officer_id, instance.period_id)})
+
+
+# RF-020 (v56): un compromiso que cambia de estado, de responsable, de fecha o se elimina actualiza la bonificación
+# por compromisos cumplidos a tiempo. No hace nada mientras SGR_PESO_COMPROMISOS sea 0.
+def sync_commitment_pairs(pairs):
+    for officer_id, due_date in pairs:
+        commitment_bonus.sync_for_commitment(officer_id, due_date)
+
+
+@receiver(pre_save, sender=Commitment, dispatch_uid="commitment-bonus-pre")
+def remember_previous_commitment(sender, instance, raw=False, **kwargs):
+    instance._bonus_previous = None
+    if raw or instance.pk is None or not commitment_bonus.enabled():
+        return
+    instance._bonus_previous = (
+        Commitment.objects.filter(pk=instance.pk).values_list("responsible_officer_id", "due_date").first()
+    )
+
+
+@receiver(post_save, sender=Commitment, dispatch_uid="commitment-bonus-save")
+def commitment_saved(sender, instance, raw=False, **kwargs):
+    if raw or not commitment_bonus.enabled():
+        return
+    pairs = {(instance.responsible_officer_id, instance.due_date)}
+    previous = getattr(instance, "_bonus_previous", None)
+    if previous is not None:
+        pairs.add(previous)
+    run_later(sync_commitment_pairs, pairs)
+
+
+@receiver(post_delete, sender=Commitment, dispatch_uid="commitment-bonus-delete")
+def commitment_deleted(sender, instance, **kwargs):
+    if commitment_bonus.enabled():
+        run_later(sync_commitment_pairs, {(instance.responsible_officer_id, instance.due_date)})
