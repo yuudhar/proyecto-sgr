@@ -1,0 +1,10 @@
+[Unit]
+Description=Avisos por correo del SGR cada día hábil
+
+[Timer]
+# De lunes a viernes a las 08:00 (hora del servidor). Si el servidor estaba apagado a esa hora, ese día no se envía.
+OnCalendar=Mon..Fri *-*-* 08:00:00
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target
