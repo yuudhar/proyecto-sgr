@@ -35,6 +35,7 @@ from core.qa.esperado_v53_kanban_trimestre_directiva import ESPERADO as _V53
 from core.qa.esperado_v54 import ESPERADO as _V54
 from core.qa.esperado_v55 import ESPERADO as _V55
 from core.qa.esperado_v56 import ESPERADO as _V56
+from core.qa.esperado_v57 import ESPERADO as _V57
 
 REQUISITOS = {
     "A1-01": ("A1", "Login: usuario o correo más contraseña, validación y acceso según perfil"),
@@ -133,6 +134,8 @@ REQUISITOS = {
     "V54-01": ("Versión 54", "Trimestre único: el período es el mismo para todas las delegaciones; «Agregar trimestre» crea uno solo, el formulario y el listado de períodos no tienen delegación, no se aceptan traslapes (pueden estar vigentes varios trimestres a la vez) y la migración une los trimestres repetidos con sus metas, ajustes y felicitaciones"),
     "V55-01": ("Versión 55", "App móvil para el Funcionario en terreno: inicia sesión con un token que vence y se invalida al cambiar la clave, ve los compromisos a su cargo y sube fotos o archivos como evidencia de la atención del compromiso, con las mismas validaciones, permisos, delegación y auditoría que la web; la aprobación se hace en la web y la app ve el resultado"),
     "V55-02": ("Versión 55", "Datos de revisión realistas para la presentación: las metas de atenciones de 2026 tienen un objetivo trimestral creíble (15 a 24) y cada funcionario tiene las atenciones con evidencia aprobada que explican su avance; el trimestre en curso muestra semáforos verde, ámbar y rojo"),
+    "V57-02": ("Versión 57", "La verificación en dos pasos queda opcional mientras la municipalidad no la exija: cada cuenta la activa en Mi perfil y quien la activó la usa; el script verificacion_obligatoria.sh la hace obligatoria (o la vuelve opcional) con un comando, y antes avisa qué cuentas internas no tienen un correo real donde recibir el código"),
+    "V57-01": ("Versión 57", "Código por correo antes del QR de la verificación en dos pasos (ISO 27001 A.8.5): para activarla, en el primer ingreso o desde Mi perfil, primero se escribe un código de 6 dígitos enviado al correo de la cuenta; vence en 10 minutos, sirve una vez, no se guarda en claro, cinco equivocados bloquean 15 minutos y sin correo no se muestra el QR; se activa solo si el servidor tiene correo configurado"),
     "V56-09": ("Versión 56", "Política de conservación de datos (Ley 19.628): el comando conservar_datos informa los plazos; con --aplicar borra las sesiones vencidas y archiva (sin borrar) a los beneficiarios sin atenciones en el plazo configurado, con su fila de auditoría; nunca toca atenciones, evidencias, indicadores ni auditoría"),
     "V56-08": ("Versión 56", "Aviso dentro de la app móvil: la app consulta /api/v1/novedades/ al abrirse, al volver a ella y cada minuto, y muestra una campana con las revisiones de las evidencias propias, los compromisos nuevos a cargo y cuántos están vencidos o por vencer; solo ve lo de la propia persona"),
     "V56-07": ("Versión 56", "Códigos de respaldo de la verificación en dos pasos: diez códigos de un solo uso, calculados (no guardados en la base) y marcados como usados en la auditoría; se ven y renuevan desde Mi perfil con el código actual de la app, y sirven para entrar en la web y en la app móvil"),
@@ -460,6 +463,11 @@ CLASES = {
     "BackupToS3Tests": (["V56-03"], "Respaldo: copia en Amazon S3", "Base SQLite temporal y CLI de AWS simulada"),
     "AntivirusRulesTests": (["V56-02"], "Antivirus: revisión con clamd", "Servidor clamd de mentira en 127.0.0.1"),
     "AntivirusOnScreenTests": (["V56-02"], "Antivirus en la pantalla Evidencias", _SEMILLA + "; servidor clamd de mentira; sesión de Funcionario"),
+    "EmailCodeAtLoginTests": (["V57-01", "V56-01"], "Código por correo antes del QR en el ingreso", _SEMILLA + "; cuenta de Funcionario con correo; correo en memoria"),
+    "EmailCodeInProfileTests": (["V57-01", "V56-01"], "Código por correo antes del QR en Mi perfil", _SEMILLA + "; sesión de Funcionario con correo; correo en memoria"),
+    "WithoutEmailStepTests": (["V57-01"], "Sin correo configurado, el QR se muestra directo", _SEMILLA + "; SGR_MFA_CODIGO_CORREO apagado"),
+    "MandatoryToggleTests": (["V57-02"], "Estado de la verificación y cuentas sin correo real", _SEMILLA),
+    "MandatoryScriptTests": (["V57-02"], "Script para hacerla obligatoria u opcional", "No necesita base de datos: revisa los archivos de despliegue"),
     "TotpTests": (["V56-01"], "Verificación en dos pasos: cálculo del código", "Clave del RFC 6238 y clave de prueba fija"),
     "WebLoginWithMfaTests": (["V56-01"], "Verificación en dos pasos en el ingreso web", _SEMILLA + "; cuenta de Funcionario"),
     "ClientMfaTests": (["V56-01"], "Verificación en dos pasos opcional para el perfil Cliente", _SEMILLA + "; cuenta de Cliente"),
@@ -485,6 +493,6 @@ CLASES = {
 }
 
 ESPERADO = {}
-for _grupo in (_ACCESO, _MANTENEDORES, _INGRESO, _LISTADOS, _DESPLIEGUE, _VALIDACIONES, _ARCHIVOS_Y_FOTO, _ELIMINAR_Y_LISTADOS, _USUARIOS_ELIMINADOS, _TIEMPO_REAL, _RITMO_Y_COMPROMISOS, _RESULTADOS_Y_CALCULO, _CODES_SEARCH_AND_CHARTS, _REGLAS_PUNTAJE, _CIERRE_Y_AUSENCIAS, _FELICITACIONES_EQUIPO_Y_JJVV, _TUBO_DE_TRABAJO, _CLIENTE_Y_RECORTE, _ERRORES, _LISTADO_Y_PERFIL, _CARGA_REVISION, _ENSAYO_REVISION, _CARTAS_Y_COMPROMISOS, _DIRECTIVA_Y_SOLICITANTE, _CAMBIO_DE_TRIMESTRE, _LIMITE_DE_FECHAS, _CLIENTE_DESDE_COMPROMISO, _AVISO_DE_EDICION, _COMENTARIOS, _RESPALDO, _FUNCIONES_DE_CARGO, _TUBO_DE_CARTAS, _EVENTOS_ORGANIZACION, _V53, _V54, _V55, _V56, ):
+for _grupo in (_ACCESO, _MANTENEDORES, _INGRESO, _LISTADOS, _DESPLIEGUE, _VALIDACIONES, _ARCHIVOS_Y_FOTO, _ELIMINAR_Y_LISTADOS, _USUARIOS_ELIMINADOS, _TIEMPO_REAL, _RITMO_Y_COMPROMISOS, _RESULTADOS_Y_CALCULO, _CODES_SEARCH_AND_CHARTS, _REGLAS_PUNTAJE, _CIERRE_Y_AUSENCIAS, _FELICITACIONES_EQUIPO_Y_JJVV, _TUBO_DE_TRABAJO, _CLIENTE_Y_RECORTE, _ERRORES, _LISTADO_Y_PERFIL, _CARGA_REVISION, _ENSAYO_REVISION, _CARTAS_Y_COMPROMISOS, _DIRECTIVA_Y_SOLICITANTE, _CAMBIO_DE_TRIMESTRE, _LIMITE_DE_FECHAS, _CLIENTE_DESDE_COMPROMISO, _AVISO_DE_EDICION, _COMENTARIOS, _RESPALDO, _FUNCIONES_DE_CARGO, _TUBO_DE_CARTAS, _EVENTOS_ORGANIZACION, _V53, _V54, _V55, _V56, _V57, ):
     for _clase, _metodos in _grupo.items():
         ESPERADO.setdefault(_clase, {}).update(_metodos)

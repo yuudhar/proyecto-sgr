@@ -17,6 +17,20 @@ Nombres que cambiaron en la v27 (los textos antiguos los mencionan con el nombre
 | `core/qa/esperado_vNN.py` | `core/qa/esperado_<tema>.py` (mismo tema que su archivo de pruebas) |
 | `sql/*.sql` (todos) | `sql/sgr_django.sql` (estructura vigente) |
 
+## Versión 57
+
+Código por correo antes del QR de la verificación en dos pasos, y la verificación opcional mientras la municipalidad no la exija. Sin migraciones ni tablas nuevas: el código vive en la sesión del navegador.
+
+### Qué cambia
+
+- **Código por correo antes del QR** (`core/mfa_correo.py`, `core/views_mfa.py`, ISO 27001 A.8.5): para activar la verificación en dos pasos, en el primer ingreso o desde *Mi perfil*, primero se envía un código de 6 dígitos al correo de la cuenta. Recién con ese código se muestra el QR y la clave de la app. Cuando la verificación es obligatoria, en el primer ingreso no basta con conocer la contraseña para activarla: la cuenta todavía no entra al sistema y hay que tener acceso al correo registrado. Mientras sea opcional, quien tiene la contraseña ya entra y puede cambiar su correo en Mi perfil, así que en ese modo el código por correo no protege una cuenta que no la activó. El código vence en 10 minutos y sirve una vez; en la sesión solo queda su HMAC con una sal, y nunca va a la auditoría ni a los mensajes. Se puede pedir otro después de un minuto. Cinco códigos equivocados bloquean 15 minutos (ámbito `mfa-correo` en el ingreso y `mfa-perfil` en Mi perfil). Una cuenta sin correo no ve el QR y se le pide que un administrador registre su correo. Si el servidor de correo falla, se avisa y el QR sigue oculto. Cambiar de celular sigue pidiendo el código actual de la app, sin correo.
+- **`SGR_MFA_CODIGO_CORREO`:** por omisión está activo solo si hay `EMAIL_HOST`; sin servidor de correo el QR se muestra directo, como en la v56.
+- **Verificación opcional por ahora:** el ejemplo `deploy/al2023/sgr.env.example` trae `SGR_MFA_OBLIGATORIO=False`. Quien la activa en *Mi perfil* la usa en cada ingreso; el resto entra con la contraseña.
+- **`deploy/al2023/verificacion_obligatoria.sh si|no`:** la hace obligatoria para las cuentas internas, o la vuelve opcional, cambiando `SGR_MFA_OBLIGATORIO` en `/etc/sgr/sgr.env` y reiniciando el servicio. Antes de hacerla obligatoria corre `estado_verificacion` y pregunta si hay cuentas internas sin activarla y sin un correo real (vacío o de un dominio de ejemplo), porque esas cuentas no podrían entrar.
+- **`python manage.py estado_verificacion`** (nuevo): muestra si es obligatoria, si se pide el código por correo, cuántas cuentas internas la tienen activa y cuáles no tienen un correo real. `--contar` escribe solo el número.
+- **Corrección:** en `sgr.env.example`, `SGR_MFA_EMISOR` va entre comillas. El archivo también lo lee bash (`actualizar.sh` y los comandos manuales) y un valor con espacios sin comillas lo hacía fallar.
+- Pruebas nuevas en `core/test_mfa_correo.py` (V57-01 y V57-02). Las de `core/test_mfa.py` apagan el paso del correo, que se prueba aparte.
+
 ## Versión 56
 
 Verificación en dos pasos con una app autenticadora y mejoras de operación. Una migración nueva (`accounts.0008`): dos columnas en la tabla de perfiles de usuario, sin tablas nuevas. Dependencia nueva: `segno` (dibuja el QR).

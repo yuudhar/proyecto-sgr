@@ -126,17 +126,18 @@ Los roles de la tabla siguiente son los que usan las pruebas automáticas y la g
 | `cliente1` | Cliente (Marta Villarroel Cáceres): portal con solo sus datos y sus atenciones |
 | `cliente2` | Cliente (Carla Muñoz): portal con solo sus datos y sus atenciones |
 
-### Verificación en dos pasos (v56)
+### Verificación en dos pasos (v56 y v57)
 
 Después de la contraseña, el sistema pide el código de 6 dígitos de una app autenticadora del celular (Google Authenticator, Microsoft Authenticator u otra compatible con TOTP). El código cambia cada 30 segundos y no se puede usar dos veces.
 
-- **Obligatoria para las cuentas internas** (todas menos el perfil Cliente). En el primer ingreso se muestra un QR y la clave escrita; se escanea con la app, se escribe el código y queda activada. Para el perfil Cliente es opcional y se activa en *Mi perfil › Verificación en dos pasos*.
+- **Opcional por ahora (v57):** cada cuenta la activa en *Mi perfil › Verificación en dos pasos* y desde ese momento se la pide en cada ingreso. Cuando la municipalidad lo decida se hace obligatoria para las cuentas internas con `sudo bash /opt/sgr/app/deploy/al2023/verificacion_obligatoria.sh si` (y `no` para volver atrás). Siendo obligatoria, en el primer ingreso se muestra el QR para activarla. El perfil Cliente siempre puede elegir.
+- **Código por correo antes del QR (v57):** para activarla, primero llega un código de 6 dígitos al correo de la cuenta y recién con él se ve el QR. Vence en 10 minutos. Funciona si el servidor tiene correo configurado; sin correo, el QR se muestra directo. `python manage.py estado_verificacion` muestra qué cuentas no tienen un correo donde recibirlo.
 - **Cambiar de celular:** *Mi perfil › Verificación en dos pasos › Cambiar de celular*, escribiendo primero el código de la app actual.
 - **Códigos de respaldo:** al activarla (y en *Mi perfil › Verificación en dos pasos › Ver códigos de respaldo*, con el código actual de la app) se muestran diez códigos como `ABCDE-FGH23`. Cada uno sirve **una sola vez** en lugar del código de la app, en la web y en la app móvil. *Renovar códigos* invalida los anteriores. No se guardan en la base: se calculan con `SECRET_KEY` y la clave de la app, y cada uso queda en la auditoría.
 - **Si se pierde el celular sin códigos de respaldo:** un administrador la restablece con `python manage.py restablecer_verificacion <usuario> --por <su_usuario>` o con la acción del panel de Django (*Perfiles de usuario*). En el siguiente ingreso la persona la configura otra vez. Todo queda en la auditoría.
 - **Cinco códigos equivocados** bloquean el ingreso de esa cuenta 15 minutos, igual que las contraseñas.
 - **La app móvil también la pide:** si la cuenta la tiene activa, la app muestra el campo del código. Una cuenta interna que aún no la activa debe entrar primero a la web.
-- **Configuración:** `SGR_MFA_OBLIGATORIO=False` en el `.env` la deja opcional para todos (útil para un ensayo local). `SGR_MFA_EMISOR` cambia el nombre que aparece en la app (por omisión «SGR La Serena»).
+- **Configuración:** `SGR_MFA_OBLIGATORIO` (`True` = obligatoria para las cuentas internas; el código trae `True` por omisión y el ejemplo de producción, `False`). `SGR_MFA_CODIGO_CORREO` (vacío = activo si hay `EMAIL_HOST`). `SGR_MFA_EMISOR` cambia el nombre que aparece en la app (por omisión «SGR La Serena»).
 
 ### Recuperar la contraseña
 
@@ -621,7 +622,7 @@ Todo lo de esta tabla lee y escribe en la base de datos del proyecto; nada es un
 
 | Función | Qué hace de verdad | Dónde comprobarlo |
 |---|---|---|
-| Login y sesión | Entra con usuario o correo y contraseña; rechaza la cuenta inactiva y no dice cuál dato falló. La sesión queda en la tabla `django_session` y al salir se borra. Desde la v56 pide además el código de una app autenticadora (verificación en dos pasos, obligatoria para las cuentas internas). | Pantalla de ingreso; `accounts/test_backends.py`, `core/test_access_flow.py`, `core/test_mfa.py` |
+| Login y sesión | Entra con usuario o correo y contraseña; rechaza la cuenta inactiva y no dice cuál dato falló. La sesión queda en la tabla `django_session` y al salir se borra. Desde la v56 pide además el código de una app autenticadora a las cuentas que activaron la verificación en dos pasos; desde la v57, para activarla primero llega un código al correo. Opcional por ahora; `verificacion_obligatoria.sh si` la hace obligatoria para las cuentas internas. | Pantalla de ingreso; `accounts/test_backends.py`, `core/test_access_flow.py`, `core/test_mfa.py`, `core/test_mfa_correo.py` |
 | Recuperar contraseña | Enlace firmado por Django que llega por correo: vale 1 hora, se usa una sola vez, la respuesta de la solicitud es siempre la misma y se mandan hasta 5 enlaces por hora a cada cuenta. El token no se guarda ni se audita; cada envío y cada cambio quedan en la auditoría. Un enlace inválido responde 400. | Tres pantallas de recuperación; `accounts/test_recovery.py` |
 | Contraseñas | Las revisan los validadores de Django (largo mínimo, no común, no solo números, no parecida a los datos del usuario) al crear usuarios, al cambiarla en *Mi perfil* y al recuperarla. | *Mi perfil*, *Control de usuarios*; `core/test_users.py`, `core/test_workspace.py` |
 | Roles y alcance | Cada rol trae su descripción, su alcance (su delegación o todas), su estado y su matriz de permisos. El menú, los botones y el servidor (403) siguen esa matriz. | Roles y permisos; `core/test_a1.py`, `core/test_permissions.py` |

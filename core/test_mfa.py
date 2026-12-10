@@ -55,6 +55,7 @@ class TotpTests(PortalTestCase):
         self.assertEqual(len(first), 32)
 
 
+@override_settings(SGR_MFA_CODIGO_CORREO=False)  # v57: el paso del correo se prueba en test_mfa_correo.py
 class MfaCase(PortalTestCase):
     username = "matias.cavieres"
 

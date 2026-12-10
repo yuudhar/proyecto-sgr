@@ -2,10 +2,40 @@
 
 {% block title %}Verificación en dos pasos{% endblock %}
 {% block auth_step %}<p class="login-step">Paso 2 de 2</p>{% endblock %}
-{% block auth_title %}{% if enrolling %}Activa la verificación en dos pasos{% else %}Escribe tu código{% endif %}{% endblock %}
-{% block auth_lead %}{% if enrolling %}Tu cuenta ({{ account }}) necesita un segundo paso para entrar. Se configura una sola vez.{% else %}Abre la app autenticadora de tu celular y escribe el código de 6 dígitos de {{ account }}.{% endif %}{% endblock %}
+{% block auth_title %}{% if email_step %}Confirma que eres tú{% elif enrolling %}Activa la verificación en dos pasos{% else %}Escribe tu código{% endif %}{% endblock %}
+{% block auth_lead %}{% if email_step %}{% if no_email %}Tu cuenta ({{ account }}) necesita un segundo paso para entrar.{% else %}Antes de mostrarte el código QR, escribe el código de 6 dígitos que enviamos a <strong>{{ email_masked }}</strong>.{% endif %}{% elif enrolling %}Tu cuenta ({{ account }}) necesita un segundo paso para entrar. Se configura una sola vez.{% else %}Abre la app autenticadora de tu celular y escribe el código de 6 dígitos de {{ account }}.{% endif %}{% endblock %}
 
 {% block auth_body %}
+{% if email_step %}
+{% if error %}
+<div class="alert alert-danger d-flex gap-2" role="alert">
+  <i class="bi bi-x-octagon-fill" aria-hidden="true"></i>
+  <p class="mb-0" data-form-error>{{ error }}</p>
+</div>
+{% endif %}
+{% if not no_email %}
+<form method="post" data-once>
+  {% csrf_token %}
+  <div class="mb-4">
+    <label class="form-label" for="codigo_correo">Código del correo</label>
+    <input class="form-control form-control-lg mfa-code{% if error %} is-invalid{% endif %}" type="text" id="codigo_correo" name="codigo_correo"
+           inputmode="numeric" pattern="[0-9 ]{6,7}" maxlength="7" autocomplete="one-time-code" required autofocus aria-describedby="codigo-correo-ayuda">
+    <div class="form-text" id="codigo-correo-ayuda">Vence en {{ minutes }} minutos. Si no lo ves, revisa la carpeta de spam.</div>
+  </div>
+  <button type="submit" class="btn btn-primary w-100"><i class="bi bi-envelope-check" aria-hidden="true"></i> Continuar</button>
+</form>
+<form method="post" class="auth-links">
+  {% csrf_token %}
+  <input type="hidden" name="accion" value="reenviar">
+  <button type="submit" class="btn btn-link p-0"{% if wait %} disabled{% endif %}>Enviarme otro código{% if wait %} (en {{ wait }} s){% endif %}</button>
+</form>
+{% endif %}
+<form method="post" class="auth-links">
+  {% csrf_token %}
+  <input type="hidden" name="accion" value="cancelar">
+  <button type="submit" class="btn btn-link p-0">Volver a ingresar con otra cuenta</button>
+</form>
+{% else %}
 {% if enrolling %}
 <ol class="mfa-steps">
   <li>Instala en tu celular una app autenticadora, como <strong>Google Authenticator</strong> o <strong>Microsoft Authenticator</strong>.</li>
@@ -42,4 +72,5 @@
   <button type="submit" class="btn btn-link p-0">Volver a ingresar con otra cuenta</button>
 </form>
 {% if not enrolling %}<p class="muted small mt-3">¿Perdiste el celular y no tienes códigos de respaldo? Pide a un administrador del sistema que restablezca tu verificación en dos pasos.</p>{% endif %}
+{% endif %}
 {% endblock %}

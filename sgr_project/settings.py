@@ -252,6 +252,8 @@ API_TOKEN_HOURS = _env_int("SGR_API_TOKEN_HOURS", 12)
 SGR_MFA_OBLIGATORIO = _env_bool("SGR_MFA_OBLIGATORIO", True)
 SGR_MFA_EMISOR = os.environ.get("SGR_MFA_EMISOR") or "SGR La Serena"
 SGR_MFA_MINUTOS = 5  # tiempo para escribir el código después de la contraseña
+# v57: antes de mostrar el QR se envía un código al correo de la cuenta. Por omisión, solo si hay correo configurado.
+SGR_MFA_CODIGO_CORREO = _env_bool("SGR_MFA_CODIGO_CORREO", bool(EMAIL_HOST))
 
 # Antivirus de los archivos subidos (v56): vacío = apagado; «clamd» = ClamAV por su socket.
 SGR_ANTIVIRUS = os.environ.get("SGR_ANTIVIRUS", "").strip().lower()
