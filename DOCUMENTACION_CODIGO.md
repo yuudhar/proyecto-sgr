@@ -612,7 +612,7 @@ Cambio de contraseña de quien tiene la sesión iniciada (pantalla Mi perfil).
 
 ##### `PeriodForm` — hereda de `CrudForm`
 
-Período: fechas con sentido, umbrales entre 0 y 100 y un solo período vigente a la vez.
+Período: fechas con sentido, umbrales entre 0 y 100 y sin traslaparse con otro período (desde la v54 pueden estar vigentes varios trimestres a la vez, pero en cada fecha rige uno solo para todas las delegaciones).
 
 - **`bounds()`**: Límite de fecha para el navegador: el término no puede ser anterior al inicio.
 - **`clean()`**: Comprueba que el término no sea anterior al inicio, que los días computables vayan de 1 a los días del período, que el umbral colectivo esté entre 0 (sin incluir) y 100, que el ámbar esté entre 0 y 100 y sea menor que el colectivo, que el tope ponderado sea mayor que 0 y que no haya otro período vigente.
@@ -808,7 +808,7 @@ kind puede ser text, badge, bool, date, datetime, number, percent, color o code;
 
 ##### `Canvas`
 
-Vista de tarjetas (canvas, v38) de un listado: una columna por cada valor del campo `group_by`, indicadores arriba (`kpis`, que recibe todo el conjunto filtrado) y tarjetas con código, título y líneas de datos. Con `movable`, cada tarjeta ofrece botones para pasar el registro a otro estado (`moves(registro)` dice a cuáles). Un `Crud` la activa con su atributo `canvas`; el listado sigue siendo el mismo (búsqueda, filtros, Excel, alcance y avisos en vivo).
+Vista de tarjetas (canvas, v38) de un listado: una columna por cada valor del campo `group_by`, indicadores arriba (`kpis`, que recibe todo el conjunto filtrado) y tarjetas con código, título y líneas de datos. Con `movable`, cada tarjeta ofrece botones para pasar el registro a otro estado (`moves(registro)` dice a cuáles) y, desde la v54, se puede **arrastrar a otra columna** (`core/static/core/js/kanban-dnd.js`): al soltarla se envía el mismo formulario del botón, así que el servidor revisa igual la transición, el permiso y la delegación. Los estados de `form_moves` piden datos: en vez de cambiar directo, abren el formulario de edición en el modal con ese estado elegido (`?estado=…`, que `Crud.edit_initial` solo acepta si es un movimiento permitido) y `CrudMoveView` los rechaza. Se usa en Cambios de trimestre (Aprobada y Rechazada). Quien no puede cambiar el estado no ve tarjetas arrastrables (`can_drag`). Un `Crud` la activa con su atributo `canvas`; el listado sigue siendo el mismo (búsqueda, filtros, Excel, alcance y avisos en vivo).
 
 ##### `Crud`
 
@@ -2179,7 +2179,7 @@ Modelos de planificación: períodos de medición con sus umbrales de semáforo,
 
 ##### `Period` — hereda de `BaseModel`
 
-Período de medición: ventana de fechas con sus días computables, su estado (planificado, vigente o cerrado), los umbrales del semáforo (colectivo y ámbar), el tope ponderado y la versión de los parámetros. Solo puede haber un período vigente.
+Período de medición: ventana de fechas con sus días computables, su estado (planificado, vigente o cerrado), los umbrales del semáforo (colectivo y ámbar), el tope ponderado y la versión de los parámetros. Los períodos no se traslapan: en cada fecha rige uno solo, el mismo para todas las delegaciones (v54). Pueden estar vigentes, es decir abiertos para ingresar datos, varios trimestres a la vez.
 
 | Campo | Nombre visible | Tipo | Detalle |
 |---|---|---|---|
@@ -2516,12 +2516,12 @@ Opciones del modelo (`Meta`): `ordering` = `('-created_at',)`; `verbose_name` = 
 
 #### `operations/quarters.py` (trimestre de una fecha, v40)
 
-- **`period_of(day, delegation=None)`**: el período no archivado que contiene la fecha, o `None`. Desde la v51 los períodos pueden ser de una delegación: gana el de la delegación sobre el general, y sin delegación solo cuentan los generales. Delega en `planning/periods.py`.
-- **`next_period(period)`**: el primer período no archivado que empieza después de que termina el indicado, en el mismo ámbito (la misma delegación, o general), o `None`.
+- **`period_of(day)`**: el período no archivado que contiene la fecha, o `None`. Desde la v54 es el mismo para todas las delegaciones (entre la v51 y la v53 un período podía ser de una delegación). Delega en `planning/periods.py`.
+- **`next_period(period)`**: el primer período no archivado que empieza después de que termina el indicado, o `None`.
 
-#### `planning/periods.py` (períodos por delegación, v51)
+#### `planning/periods.py` (qué período rige, v51; uno solo para todos desde la v54)
 
-- **`scoped(delegation)`**, **`containing(day, delegation)`**, **`following(period)`** y **`visible(delegation)`**: qué períodos rigen para una delegación (los suyos y los generales; el suyo gana) y cuál contiene una fecha. Lo usan el cambio de trimestre, las felicitaciones y reclamos, los resultados y los selectores de período.
+- **`active()`**, **`containing(day)`** y **`following(period)`**: los períodos no archivados, el que contiene una fecha y el que sigue a otro. La migración `planning 0009` unió los trimestres que quedaron repetidos por delegación (sus metas, ajustes y felicitaciones y reclamos pasaron al que queda) y quitó la columna `delegation`. Lo usan el cambio de trimestre, las felicitaciones y reclamos, los resultados y los selectores de período.
 
 #### `organization/chart.py` (organigrama y calendario de una organización, v52)
 
@@ -2536,7 +2536,7 @@ Arma lo que muestra la ficha de cada organización. El **organigrama** sale de s
 
 Cada atención registrada deja su actividad en el tablero del Tubo de cartas (`TubeItem`: Ingresado, Pendiente, Realizado y Vencido). La actividad **sale de la atención**: título (tipo de atención y solicitante), solicitante, descripción, funcionario responsable, delegación y fecha de ingreso; su estado inicial sigue al de la atención y su fecha comprometida es la del compromiso enlazado, o el último día del trimestre de la atención (sin trimestre definido, la fecha de la atención + 15 días).
 
-- **`default_due_date(day, delegation=None)`**: el plazo por defecto, el último día del trimestre que contiene la fecha (el de la delegación gana al general); sin trimestre definido, `DEFAULT_DAYS` (15) días después.
+- **`default_due_date(day)`**: el plazo por defecto, el último día del trimestre que contiene la fecha; sin trimestre definido, `DEFAULT_DAYS` (15) días después.
 - **`create_for_activity(activity)`**: crea la actividad del tubo (no duplica).
 - **`status_for(activity)`**, **`due_date_for(activity)`**, **`requester_of(activity)`**, **`title_for(activity)`**: las reglas de arriba.
 - **`follow_activity(activity)`**: cuando la atención se cierra, su actividad pasa a «Realizado».

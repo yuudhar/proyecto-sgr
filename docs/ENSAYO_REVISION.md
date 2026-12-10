@@ -130,7 +130,7 @@ git add -A && git commit -m "v37: ensayo de la revisión"
 git push -u origin feature/v37-ensayo-revision
 ```
 
-Abre el Pull Request hacia `main` en GitHub, describe qué cambia y cómo se probó, y recién después de la revisión de tu compañero se hace el merge. Cada versión va en su propia rama.
+Abre el Pull Request hacia `main` en GitHub, describe qué cambia y cómo se probó, y haz el merge cuando las pruebas pasen (idealmente después de que lo revise otro integrante). Cada versión va en su propia rama.
 
 ## Qué falta (para decidir con el equipo)
 

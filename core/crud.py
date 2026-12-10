@@ -192,7 +192,9 @@ class Canvas:
     Las tarjetas salen de los mismos registros que la tabla (misma búsqueda, filtros y alcance por delegación).
     `title` y `code` reciben el registro; `lines` es una lista de (rótulo, función del registro); `kpis` recibe
     todo el conjunto filtrado (no solo la página) y devuelve los indicadores. Si `movable` está activo, cada tarjeta
-    ofrece botones para pasar el registro a otro estado (`moves(registro)` dice a cuáles).
+    ofrece botones para pasar el registro a otro estado (`moves(registro)` dice a cuáles) y, desde la v54, se puede
+    arrastrar a la columna de ese estado. Los estados de `form_moves` necesitan datos (por ejemplo, el motivo de un
+    rechazo): no se cambian con un clic, sino que abren el formulario de edición con ese estado ya elegido.
     """
 
     group_by: str
@@ -205,6 +207,7 @@ class Canvas:
     movable: bool = False
     moves: object = None
     move_labels: dict = field(default_factory=dict)
+    form_moves: tuple = ()
     page_size: int = 100
     empty: str = "Sin registros"
 
@@ -699,13 +702,16 @@ class Crud:
             column = columns.get(raw)
             if column is None:
                 continue
-            moves = []
+            moves, form_moves = [], []
             if spec.movable and row.edit_url and spec.moves:
-                moves = [
-                    (value, spec.move_labels.get(value) or f"A {label}")
-                    for value, label in spec.moves(obj)
-                    if value != raw
-                ]
+                for value, label in spec.moves(obj):
+                    if value == raw:
+                        continue
+                    text = spec.move_labels.get(value) or f"A {label}"
+                    if value in spec.form_moves:
+                        form_moves.append((value, text, f"{row.edit_url}?estado={value}"))
+                    else:
+                        moves.append((value, text))
             column["cards"].append(
                 {
                     "row": row,
@@ -714,6 +720,8 @@ class Crud:
                     "lines": [(label, text) for label, fn in spec.lines if (text := fn(obj))],
                     "badge": spec.badge(obj) if spec.badge else None,
                     "moves": moves,
+                    "form_moves": form_moves,
+                    "targets": " ".join([value for value, _ in moves] + [value for value, _, _ in form_moves]),
                     "move_url": self.url("move", obj.pk) if moves else "",
                     "archived": row.archived,
                 }
@@ -727,7 +735,9 @@ class Crud:
             column["total"] = totals.get(column["value"], 0)
             column["partial"] = column["total"] > len(column["cards"])
         kpis = spec.kpis(queryset) if spec.kpis else []
-        return {"columns": list(columns.values()), "kpis": kpis, "movable": spec.movable}
+        # v54: se arrastra solo si esta persona puede mover al menos una de las tarjetas que ve.
+        can_drag = any(card["targets"] for column in columns.values() for card in column["cards"])
+        return {"columns": list(columns.values()), "kpis": kpis, "movable": spec.movable, "can_drag": can_drag}
 
     def make_row(self, request, obj, columns=None, actions=True):
         columns = columns or self.columns
@@ -849,6 +859,14 @@ class Crud:
             delegation = request_delegation(request)
             if delegation is not None:
                 obj.delegation = delegation
+
+    def edit_initial(self, request, obj):
+        """v54: al soltar una tarjeta en un estado de `form_moves`, el formulario de edición abre con ese estado."""
+        spec = self.canvas
+        asked = request.GET.get("estado", "")
+        if spec and spec.movable and asked in spec.form_moves and asked in {value for value, _ in spec.moves(obj)}:
+            return {spec.group_by: asked}
+        return None
 
     def after_move(self, request, obj, previous):
         """Después de pasar una tarjeta del canvas a otro estado (`previous` es el valor anterior)."""
@@ -1495,7 +1513,7 @@ class CrudUpdateView(ChangeObjectMixin, CrudFormView):
         if self.crud.is_archived(obj):
             messages.warning(request, "Este registro está archivado. Restáuralo para editarlo.")
             return redirect(self.crud.url("detail", obj.pk))
-        return self.render_form(request, self.make_form(request, instance=obj), obj)
+        return self.render_form(request, self.make_form(request, instance=obj, initial=self.crud.edit_initial(request, obj)), obj)
 
     def post(self, request, pk):
         obj = self.load(request, pk)
@@ -1610,7 +1628,8 @@ class CrudMoveView(ChangeObjectMixin, CrudView):
             raise PermissionDenied
         new = request.POST.get("estado", "")
         current = getattr(obj, spec.group_by)
-        if new == current or new not in {value for value, _ in spec.moves(obj)}:
+        allowed = {value for value, _ in spec.moves(obj)} - set(spec.form_moves)
+        if new == current or new not in allowed:
             messages.error(request, "Ese cambio de estado no está permitido.")
             return redirect(crud.url("list"))
         with transaction.atomic():

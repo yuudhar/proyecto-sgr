@@ -520,8 +520,7 @@ CREATE TABLE `planning_period` (
   `parameters_version` varchar(20) NOT NULL,
   `compliment_value` decimal(5,2) NOT NULL,
   `complaint_value` decimal(5,2) NOT NULL,
-  `compliment_limit` int(10) UNSIGNED NOT NULL CHECK (`compliment_limit` >= 0),
-  `delegation_id` bigint(20) DEFAULT NULL
+  `compliment_limit` int(10) UNSIGNED NOT NULL CHECK (`compliment_limit` >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 ALTER TABLE `accounts_roleprofile`
@@ -732,8 +731,7 @@ ALTER TABLE `planning_indicator`
   ADD KEY `planning_indicator_officer_id_idx` (`officer_id`);
 
 ALTER TABLE `planning_period`
-  ADD PRIMARY KEY (`id`),
-  ADD KEY `planning_period_delegation_id_4d0b8e17_fk_organizat` (`delegation_id`);
+  ADD PRIMARY KEY (`id`);
 
 ALTER TABLE `accounts_roleprofile`
   MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT;
@@ -974,9 +972,6 @@ ALTER TABLE `planning_feedback`
   ADD CONSTRAINT `planning_feedback_officer_id_7a09d9eb_fk_organization_officer_id` FOREIGN KEY (`officer_id`) REFERENCES `organization_officer` (`id`),
   ADD CONSTRAINT `planning_feedback_period_id_92650f20_fk_planning_period_id` FOREIGN KEY (`period_id`) REFERENCES `planning_period` (`id`),
   ADD CONSTRAINT `planning_feedback_registered_by_id_864838d8_fk_auth_user_id` FOREIGN KEY (`registered_by_id`) REFERENCES `auth_user` (`id`);
-
-ALTER TABLE `planning_period`
-  ADD CONSTRAINT `planning_period_delegation_id_4d0b8e17_fk_organizat` FOREIGN KEY (`delegation_id`) REFERENCES `organization_delegation` (`id`);
 
 ALTER TABLE `planning_goal`
   ADD CONSTRAINT `planning_goal_item_id_e0b0c5b3_fk_organization_item_id` FOREIGN KEY (`item_id`) REFERENCES `organization_item` (`id`),

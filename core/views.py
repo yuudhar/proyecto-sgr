@@ -317,17 +317,13 @@ latest_indicators = IndicatorIndex
 
 
 def pick_period(request):
-    try:
-        delegation = active_delegation(request)
-    except PermissionDenied:  # sin delegación asignada: el dashboard solo muestra el aviso
-        delegation = None
-    periods = list(period_scope.visible(delegation).order_by("-start_date", "delegation__name"))
+    """El período elegido en el selector (o el vigente) y la lista de períodos; v54: los mismos para todas."""
+    periods = list(period_scope.active().order_by("-start_date"))
     chosen = request.GET.get("periodo", "")
     for period in periods:
         if str(period.pk) == chosen:
             return period, periods
-    default = current_period(delegation)
-    return default, periods
+    return current_period(), periods
 
 
 def pick_delegation(request, allow_all=False):
@@ -777,49 +773,35 @@ def validate_list(request):
 @login_required
 @permission_required("planning.add_period", raise_exception=True)
 def quarter_add(request):
-    """v51: agregar un trimestre. Las fechas y los días se calculan solos y se crea en cada delegación elegida."""
+    """Agregar un trimestre: las fechas y los días se calculan solos. v54: se crea uno solo, para todas las delegaciones."""
     periods = registry.get("periodos")
-    delegations = Delegation.objects.filter(
-        pk__in=[each.pk for each in authorized_delegations(request)], deleted_at__isnull=True
-    ).order_by("name")
     today = timezone.localdate()
-    form = QuarterAddForm(
-        request.POST or None,
-        delegations=delegations,
-        initial={"year": today.year, "quarter": (today.month - 1) // 3 + 1},
-    )
+    form = QuarterAddForm(request.POST or None, initial={"year": today.year, "quarter": (today.month - 1) // 3 + 1})
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
-        created = []
+        # Los demás parámetros (valor de felicitaciones y reclamos, tope, versión) se copian del último trimestre.
+        model = period_scope.active().order_by("-start_date").first()
+        extra = {}
+        if model is not None:
+            extra = {
+                name: getattr(model, name)
+                for name in ("weighted_cap", "parameters_version", "compliment_value", "complaint_value", "compliment_limit")
+            }
         with transaction.atomic():
-            for delegation in data["delegations"]:
-                # Los demás parámetros (valor de felicitaciones y reclamos, tope, versión) se copian del último
-                # trimestre de la delegación o, si no tiene, del general.
-                model = period_scope.scoped(delegation).order_by("-start_date").first()
-                extra = {}
-                if model is not None:
-                    extra = {
-                        name: getattr(model, name)
-                        for name in (
-                            "weighted_cap", "parameters_version", "compliment_value", "complaint_value", "compliment_limit"
-                        )
-                    }
-                period = Period.objects.create(
-                    delegation=delegation,
-                    start_date=data["start_date"],
-                    end_date=data["end_date"],
-                    computable_days=data["computable_days"],
-                    collective_threshold=data["collective_threshold"],
-                    amber_threshold=data["amber_threshold"],
-                    status=data["status"],
-                    **extra,
-                )
-                log_event(request.user, "Registro creado", period, new=str(period))
-                created.append(delegation.name)
+            period = Period.objects.create(
+                start_date=data["start_date"],
+                end_date=data["end_date"],
+                computable_days=data["computable_days"],
+                collective_threshold=data["collective_threshold"],
+                amber_threshold=data["amber_threshold"],
+                status=data["status"],
+                **extra,
+            )
+            log_event(request.user, "Registro creado", period, new=str(period))
         messages.success(
             request,
-            f"Trimestre del {ui.fmt_date(data['start_date'])} al {ui.fmt_date(data['end_date'])} creado en "
-            f"{len(created)} delegación{'es' if len(created) != 1 else ''}: {', '.join(created)}.",
+            f"Trimestre del {ui.fmt_date(data['start_date'])} al {ui.fmt_date(data['end_date'])} creado para todas "
+            "las delegaciones.",
         )
         return redirect(periods.url("list"))
     return render(
@@ -1159,7 +1141,7 @@ def commitment_summary(request):
     """RF-021: compromisos por funcionario y estado, con el porcentaje realizado y el que falta por realizar."""
     crud = registry.get("agenda")
     delegation, delegations, can_pick = pick_delegation(request, allow_all=True)
-    periods = list(period_scope.visible(delegation).order_by("-start_date", "delegation__name"))
+    periods = list(period_scope.active().order_by("-start_date"))
     chosen = request.GET.get("periodo", "todos")
     period = next((option for option in periods if str(option.pk) == chosen), None)
 
@@ -1176,7 +1158,7 @@ def commitment_summary(request):
         commitments = commitments.filter(due_date__range=(period.start_date, period.end_date))
 
     rows, total = collective_summary(commitments, list(officers))
-    thresholds = period or current_period(delegation)
+    thresholds = period or current_period()
     for row in [*rows, total]:
         row["light"] = light_of(row["done_percent"], thresholds) if thresholds and row["done_percent"] is not None else ""
 
@@ -1535,7 +1517,7 @@ def administration(request):
         items = [item for item in items if item.url != hub_url]
         if items:
             sections.append((title, items))
-    period = current_period(active_delegation(request))
+    period = current_period()
     show_period = period is not None and registry.get("periodos").has_perm(request.user, "view")
     return render(
         request,

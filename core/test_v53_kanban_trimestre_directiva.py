@@ -40,23 +40,22 @@ class QuarterInTopbarTests(PortalTestCase):
         self.login_as(username)
         return self.client.get(reverse("core:dashboard")).context["me_quarter"]
 
-    def test_it_shows_the_general_quarter_that_contains_today(self):
+    def test_it_shows_the_quarter_that_contains_today(self):
         Period.objects.create(start_date=self.start, end_date=self.end, computable_days=60, status=Period.Status.ACTIVE)
         quarter = self.quarter_text("matias.cavieres")
         self.assertIn(f"trimestre {self.start.year}", quarter["label"])
         self.assertTrue(quarter["label"].startswith({1: "1.er", 2: "2.º", 3: "3.er", 4: "4.º"}[self.number]))
         self.assertEqual(quarter["range"], f"{self.start:%d/%m} al {self.end:%d/%m/%Y}")
-        self.assertIn("general", quarter["title"])
+        self.assertIn("todas las delegaciones", quarter["title"])
         html = self.client.get(reverse("core:dashboard")).content.decode()
         self.assertIn("topbar-quarter", html)
 
-    def test_the_quarter_of_the_users_delegation_wins_over_the_general_one(self):
+    def test_every_delegation_sees_the_same_quarter(self):
+        # v54: el trimestre es uno solo; Norte (matias.cavieres) y Sur (matias.quiroz) ven el mismo.
         Period.objects.create(start_date=self.start, end_date=self.end, computable_days=60, status=Period.Status.ACTIVE)
-        Period.objects.create(
-            start_date=self.start, end_date=self.end, computable_days=50, status=Period.Status.ACTIVE, delegation=self.north
-        )
-        self.assertIn("Delegación Norte", self.quarter_text("matias.cavieres")["title"])
-        self.assertIn("general", self.quarter_text("matias.quiroz")["title"])
+        north, south = self.quarter_text("matias.cavieres"), self.quarter_text("matias.quiroz")
+        self.assertEqual(north, south)
+        self.assertIn("todas las delegaciones", north["title"])
 
     def test_a_yearly_period_is_shown_as_a_period(self):
         self.assertEqual(self.quarter_text("matias.cavieres")["label"], f"Período {self.today.year}")
@@ -255,7 +254,7 @@ class QuartersAheadTests(PortalTestCase):
 
     def add_quarter(self, year):
         data = {
-            "year": year, "quarter": 2, "delegations": [self.north.pk, self.south.pk],
+            "year": year, "quarter": 2,
             "collective_threshold": 80, "amber_threshold": 60, "status": Period.Status.PLANNED,
         }
         return self.client.post(reverse("core:quarter_add"), data)
@@ -268,11 +267,11 @@ class QuartersAheadTests(PortalTestCase):
         }
         return self.client.post(reverse("core:periodos_create"), data)
 
-    def test_a_quarter_up_to_ten_years_ahead_is_created_in_each_delegation(self):
+    def test_a_quarter_up_to_ten_years_ahead_is_created(self):
         for year in (timezone.localdate().year + 2, self.last_year):
             with self.subTest(year=year):
                 self.assertEqual(self.add_quarter(year).status_code, 302)
-                self.assertEqual(Period.objects.filter(start_date=date(year, 4, 1)).count(), 2)
+                self.assertEqual(Period.objects.filter(start_date=date(year, 4, 1)).count(), 1)
 
     def test_a_quarter_beyond_ten_years_is_refused_with_the_last_allowed_day(self):
         response = self.add_quarter(self.last_year + 1)

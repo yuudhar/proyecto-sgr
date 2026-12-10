@@ -1,7 +1,7 @@
 ESPERADO = {
     "QuarterInTopbarTests": {
-        "it_shows_the_general_quarter_that_contains_today": "La barra de arriba muestra el trimestre que contiene la fecha de hoy («N.º trimestre AAAA» y sus fechas) con el detalle de que es el general.",
-        "the_quarter_of_the_users_delegation_wins_over_the_general_one": "Si la delegación de la persona tiene su propio trimestre, la barra muestra ese; la otra delegación sigue viendo el general.",
+        "it_shows_the_quarter_that_contains_today": "La barra de arriba muestra el trimestre que contiene la fecha de hoy («N.º trimestre AAAA» y sus fechas) con el detalle de que rige para todas las delegaciones.",
+        "every_delegation_sees_the_same_quarter": "Una persona de Norte y una de Sur ven el mismo trimestre en la barra (v54: el trimestre es uno solo para todas).",
         "a_yearly_period_is_shown_as_a_period": "Un período anual se muestra como «Período AAAA».",
         "without_a_period_for_today_it_says_so": "Sin un período vigente para hoy, la barra dice «Sin trimestre vigente».",
         "clients_do_not_see_it": "Los clientes no ven el trimestre en su portal.",
@@ -30,7 +30,7 @@ ESPERADO = {
     },
 }
 ESPERADO["QuartersAheadTests"] = {
-    "a_quarter_up_to_ten_years_ahead_is_created_in_each_delegation": "«Agregar trimestre» crea trimestres de años futuros hasta 10 años hacia adelante, en cada delegación marcada.",
+    "a_quarter_up_to_ten_years_ahead_is_created": "«Agregar trimestre» crea un trimestre (uno solo, para todas las delegaciones) hasta 10 años hacia adelante.",
     "a_quarter_beyond_ten_years_is_refused_with_the_last_allowed_day": "Un trimestre a más de 10 años se rechaza con un mensaje que dice el último día permitido, y no se crea nada.",
     "the_period_form_has_the_same_limit_and_the_browser_knows_it": "El formulario de Períodos tiene el mismo tope (el 31/12 de dentro de 10 años) y el navegador lo conoce para avisar antes de guardar.",
 }

@@ -3068,6 +3068,31 @@ textarea.form-control {
   background: #fbe3a6;
 }
 
+/* v54: arrastrar y soltar las tarjetas entre columnas */
+a.canvas-move { display: inline-block; text-decoration: none; }
+
+.canvas-drag-hint {
+  margin: 0 0 0.6rem;
+  font-size: 0.88rem;
+  color: var(--ink-soft);
+}
+
+.canvas-card.is-draggable { cursor: grab; }
+.canvas-card.is-dragging { opacity: 0.45; cursor: grabbing; }
+
+.canvas-board.is-dragging .canvas-column { transition: outline-color 0.1s, background-color 0.1s; }
+.canvas-column.is-drop-target {
+  outline: 3px dashed var(--ok-fg);
+  outline-offset: -3px;
+  background: #eaf4ec;
+}
+.canvas-column.is-drop-over { background: #d5ebda; }
+.canvas-column.is-drop-blocked { opacity: 0.55; }
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas-board.is-dragging .canvas-column { transition: none; }
+}
+
 .canvas-empty {
   margin: 0.25rem 0.1rem;
   font-size: 0.88rem;

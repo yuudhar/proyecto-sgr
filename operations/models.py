@@ -524,13 +524,13 @@ class QuarterChangeRequest(BaseModel):
     def from_period(self):
         from operations.quarters import period_of
 
-        return period_of(self.previous_date, self.delegation)
+        return period_of(self.previous_date)
 
     @property
     def to_period(self):
         from operations.quarters import period_of
 
-        return period_of(self.new_date, self.delegation)
+        return period_of(self.new_date)
 
     def clean(self):
         super().clean()
@@ -555,7 +555,7 @@ class QuarterChangeRequest(BaseModel):
         ).exclude(pk=self.pk)
         if pending.exists():
             raise ValidationError({"activity": "Esa atención ya tiene una solicitud de cambio de trimestre pendiente."})
-        source = period_of(activity.date, activity.delegation)
+        source = period_of(activity.date)
         if self.mode == self.Mode.AUTOMATIC:
             if source is None:
                 raise ValidationError(
@@ -576,7 +576,7 @@ class QuarterChangeRequest(BaseModel):
                     )
                 }
             )
-        target = period_of(self.new_date, activity.delegation)
+        target = period_of(self.new_date)
         field = "new_date" if self.mode == self.Mode.MANUAL else "mode"
         if target is None:
             raise ValidationError({field: "Esa fecha no cae en ningún trimestre creado."})
@@ -596,7 +596,7 @@ class QuarterChangeRequest(BaseModel):
             raise ValidationError(
                 "La atención cambió de fecha después de esta solicitud. Recházala y que se pida de nuevo."
             )
-        target = period_of(self.new_date, activity.delegation)
+        target = period_of(self.new_date)
         if target is None or target.status == target.Status.CLOSED:
             raise ValidationError("El trimestre de destino ya no está disponible (no existe o está cerrado).")
         limit = settings.DAILY_ENTRY_LIMIT

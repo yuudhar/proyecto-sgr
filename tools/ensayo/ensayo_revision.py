@@ -1321,7 +1321,7 @@ class Ensayo:
 
         def manual_git():
             raise Saltar(
-                "se muestra en GitHub, no en la aplicación: ramas feature/…, un Pull Request por integrante con descripción y revisión de otro integrante, "
+                "se muestra en GitHub, no en la aplicación: ramas feature/…, Pull Requests con descripción de qué cambia y cómo se probó, "
                 "y la versión final integrada en main. El recorrido del evento WebSocket está en docs/ENSAYO_REVISION.md (paso 9)."
             )
 

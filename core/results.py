@@ -10,17 +10,21 @@ from core import ui
 HUNDRED = Decimal(100)
 
 
-def current_period(delegation=None):
-    """El período vigente; con delegación, el de esa delegación gana al general."""
-    from django.db.models import F
+def current_period():
+    """El período de hoy (el trimestre que contiene la fecha de hoy) o, si no hay, el vigente más reciente o el más reciente.
 
+    Desde la v54 pueden estar vigentes (abiertos) varios trimestres a la vez, pero nunca se traslapan: en cada fecha rige uno.
+    """
+    from core import entry_rules
     from planning import periods as scope
     from planning.models import Period
 
-    periods = scope.visible(delegation)
-    first = F("delegation").asc(nulls_last=True) if delegation is not None else F("delegation").asc(nulls_first=True)
-    periods = periods.order_by(first, "-start_date")
-    return periods.filter(status=Period.Status.ACTIVE).first() or periods.first()
+    periods = scope.active().order_by("-start_date")
+    return (
+        scope.containing(entry_rules.portal_today())
+        or periods.filter(status=Period.Status.ACTIVE).first()
+        or periods.first()
+    )
 
 
 def team_goals(summaries):

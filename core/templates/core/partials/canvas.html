@@ -10,9 +10,10 @@
   {% endfor %}
 </div>
 {% endif %}
-<div class="canvas-board" style="--canvas-columns: {{ board.columns|length }}">
+{% if board.can_drag %}<p class="canvas-drag-hint" data-canvas-hint><i class="bi bi-arrows-move" aria-hidden="true"></i> Arrastra una tarjeta a otra columna para cambiar su estado. Solo se iluminan las columnas a las que puede pasar.</p>{% endif %}
+<div class="canvas-board" style="--canvas-columns: {{ board.columns|length }}"{% if board.can_drag %} data-canvas-board{% endif %}>
   {% for column in board.columns %}
-  <section class="canvas-column canvas-column-{{ column.tone }}" aria-label="{{ column.label }}">
+  <section class="canvas-column canvas-column-{{ column.tone }}" aria-label="{{ column.label }}" data-canvas-column="{{ column.value }}">
     <header class="canvas-column-head">
       <h2 class="canvas-column-title">{{ forloop.counter }}. {{ column.label }}</h2>
       <span class="canvas-count" aria-label="{{ column.total }} en total{% if column.partial %}, {{ column.cards|length }} en esta página{% endif %}">{{ column.total }}</span>
@@ -20,7 +21,7 @@
     {% if column.partial %}<p class="canvas-partial">Se ven {{ column.cards|length }} de {{ column.total }} en esta página.</p>{% endif %}
     <div class="canvas-cards">
       {% for card in column.cards %}
-      <article class="canvas-card{% if card.archived %} is-archived{% endif %}">
+      <article class="canvas-card{% if card.archived %} is-archived{% endif %}{% if card.targets %} is-draggable{% endif %}"{% if card.targets %} draggable="true" data-canvas-card data-targets="{{ card.targets }}" aria-describedby="canvas-drag-help"{% endif %}>
         <div class="canvas-card-top">
           <span class="canvas-code">{{ card.code }}</span>
           {% if card.badge %}<span class="chip chip-{{ card.badge.1 }}">{{ card.badge.0 }}</span>{% endif %}
@@ -39,8 +40,11 @@
           <form method="post" action="{{ card.move_url }}" class="d-inline">
             {% csrf_token %}
             <input type="hidden" name="estado" value="{{ value }}">
-            <button type="submit" class="canvas-move" aria-label="{{ label }}: {{ card.row.obj|hd }}">{{ label }}</button>
+            <button type="submit" class="canvas-move" data-move-to="{{ value }}" aria-label="{{ label }}: {{ card.row.obj|hd }}">{{ label }}</button>
           </form>
+          {% endfor %}
+          {% for value, label, url in card.form_moves %}
+          <a class="canvas-move" href="{{ url }}" data-modal-form data-move-to="{{ value }}" aria-label="{{ label }}: {{ card.row.obj|hd }}">{{ label }}</a>
           {% endfor %}
         </div>
       </article>
@@ -51,3 +55,4 @@
   </section>
   {% endfor %}
 </div>
+{% if board.can_drag %}<p id="canvas-drag-help" class="visually-hidden">También puedes cambiar el estado con los botones de la tarjeta.</p>{% endif %}

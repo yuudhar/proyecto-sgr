@@ -251,7 +251,7 @@ ESPERADO = {
     "PlanningFormRuleTests": {
         "period_thresholds_and_days_have_limits": "Umbrales y días del período tienen límites.",
         "a_valid_period_is_saved": "Un período válido se guarda.",
-        "only_one_period_can_be_current": "Solo un período puede ser el vigente.",
+        "open_periods_cannot_overlap": "Pueden estar vigentes varios períodos, pero no traslaparse: un período vigente que se cruza con otro se rechaza por las fechas.",
         "goal_weight_and_version_have_limits": "Peso y versión de la meta tienen límites.",
         "the_same_goal_cannot_be_created_twice_for_an_officer_and_period": "La misma meta no se crea dos veces para un funcionario y período.",
         "editing_a_goal_does_not_clash_with_itself": "Editar una meta no choca consigo misma.",
