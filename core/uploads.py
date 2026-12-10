@@ -74,6 +74,9 @@ def check_upload(uploaded, types, max_mb):
             "El contenido del archivo no corresponde a su extensión. Revisa que no esté dañado.",
             code="content",
         )
+    from core import antivirus  # v56: ClamAV, si SGR_ANTIVIRUS=clamd
+
+    antivirus.check(uploaded)
     return uploaded
 
 
