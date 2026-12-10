@@ -4,6 +4,7 @@ from django.views.generic import RedirectView
 from core import portal_cliente
 from core import registry as _mantenedores
 from core import views
+from core import views_mfa
 from core.crud import registry
 
 app_name = "core"
@@ -11,6 +12,8 @@ app_name = "core"
 urlpatterns = [
     path("", views.PortalLoginView.as_view(), name="login"),
     path("salir/", views.PortalLogoutView.as_view(), name="logout"),
+    path("verificacion/", views_mfa.login_step, name="mfa"),
+    path("perfil/verificacion/", views_mfa.manage, name="mfa_manage"),
     path("perfil/", views.profile, name="profile"),
     path("perfil/foto/<int:user_id>/", views.profile_photo, name="profile_photo"),
     path(

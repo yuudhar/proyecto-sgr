@@ -33,7 +33,9 @@ CREATE TABLE `accounts_userprofile` (
   `officer_id` bigint(20) DEFAULT NULL,
   `user_id` int(11) NOT NULL,
   `photo` varchar(255) DEFAULT NULL,
-  `beneficiary_id` bigint(20) DEFAULT NULL
+  `beneficiary_id` bigint(20) DEFAULT NULL,
+  `mfa_secret` varchar(64) NOT NULL,
+  `mfa_enabled_at` datetime(6) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `accounts_userroledelegation` (

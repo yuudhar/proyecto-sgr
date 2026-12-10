@@ -218,6 +218,8 @@ if sys.argv[1:2] == ["test"]:
     BACKUP_DIR = Path(tempfile.mkdtemp(prefix="sgr-pruebas-respaldos-"))
 BACKUP_KEEP_DAYS = _env_int("BACKUP_KEEP_DAYS", 14)
 BACKUP_MAX_AGE_HOURS = _env_int("BACKUP_MAX_AGE_HOURS", 36)
+# RNF-009 (v56): años sin atenciones tras los que «conservar_datos --aplicar» archiva a un beneficiario. 0 = nunca.
+SGR_CONSERVAR_BENEFICIARIOS_ANIOS = _env_int("SGR_CONSERVAR_BENEFICIARIOS_ANIOS", 0)
 EVIDENCE_MAX_MB = 10
 PHOTO_MAX_MB = 2
 PHOTO_SIDE_PX = 512
@@ -244,6 +246,34 @@ DATABASES['default']['CONN_MAX_AGE'] = _env_int("DB_CONN_MAX_AGE", 0)
 
 # App móvil (v55): horas que dura el token de la API antes de pedir iniciar sesión de nuevo.
 API_TOKEN_HOURS = _env_int("SGR_API_TOKEN_HOURS", 12)
+
+# Verificación en dos pasos (v56): código de una app autenticadora después de la contraseña.
+# Obligatoria para las cuentas internas; las del perfil Cliente pueden activarla desde Mi perfil.
+SGR_MFA_OBLIGATORIO = _env_bool("SGR_MFA_OBLIGATORIO", True)
+SGR_MFA_EMISOR = os.environ.get("SGR_MFA_EMISOR") or "SGR La Serena"
+SGR_MFA_MINUTOS = 5  # tiempo para escribir el código después de la contraseña
+
+# Antivirus de los archivos subidos (v56): vacío = apagado; «clamd» = ClamAV por su socket.
+SGR_ANTIVIRUS = os.environ.get("SGR_ANTIVIRUS", "").strip().lower()
+SGR_ANTIVIRUS_SOCKET = os.environ.get("SGR_ANTIVIRUS_SOCKET") or "/run/clamd.scan/clamd.sock"
+SGR_ANTIVIRUS_ESTRICTO = _env_bool("SGR_ANTIVIRUS_ESTRICTO", False)
+
+# Copia de cada respaldo en Amazon S3 (v56): s3://<bucket>/<carpeta>; vacío = solo en el servidor.
+SGR_RESPALDO_S3 = os.environ.get("SGR_RESPALDO_S3", "").strip()
+
+# Avisos por correo (v56): resumen diario de pendientes a cada cuenta interna. SGR_URL_BASE arma los enlaces.
+SGR_AVISOS_CORREO = _env_bool("SGR_AVISOS_CORREO", False)
+SGR_URL_BASE = os.environ.get("SGR_URL_BASE", "").strip()
+
+# RF-020 (v56): puntos porcentuales que suman los compromisos cumplidos a tiempo (0 = no suman, hasta que la clienta
+# fije el peso). Ver planning/commitment_bonus.py.
+SGR_PESO_COMPROMISOS = os.environ.get("SGR_PESO_COMPROMISOS", "0").strip() or "0"
+
+# Alertas de monitoreo (v56): a quién escribir cuando un chequeo falla (direcciones separadas por coma).
+SGR_ALERTAS_CORREO = os.environ.get("SGR_ALERTAS_CORREO", "").strip()
+SGR_VIGILAR_URL = os.environ.get("SGR_VIGILAR_URL") or "http://127.0.0.1/salud/"
+SGR_VIGILAR_DISCO_MINIMO = _env_int("SGR_VIGILAR_DISCO_MINIMO", 10)
+SGR_VIGILAR_REPETIR_HORAS = _env_int("SGR_VIGILAR_REPETIR_HORAS", 6)
 if DATABASES['default']['ENGINE'].endswith('sqlite3') and not DEBUG:
     DATABASES['default']['OPTIONS'] = {
         "timeout": 20,

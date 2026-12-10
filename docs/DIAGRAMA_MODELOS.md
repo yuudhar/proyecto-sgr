@@ -328,6 +328,8 @@ erDiagram
         int beneficiary_id FK, UK "opcional"
         string status
         file photo
+        string mfa_secret
+        datetime mfa_enabled_at
     }
     UserRoleDelegation {
         int id PK

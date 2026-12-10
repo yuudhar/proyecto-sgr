@@ -59,6 +59,15 @@ class PortalLoginView(auth_views.LoginView):
             return reverse("core:portal_home")
         return super().get_default_redirect_url()
 
+    def form_valid(self, form):
+        """v56: con la contraseña correcta, las cuentas con verificación en dos pasos siguen al código."""
+        from core import mfa, views_mfa
+
+        user = form.get_user()
+        if mfa.needed_at_login(user):
+            return views_mfa.start(self.request, user, self.get_redirect_url())
+        return super().form_valid(form)
+
 
 class PortalLogoutView(auth_views.LogoutView):
 
@@ -104,6 +113,13 @@ def save_client_data(user, beneficiary, data):
             previous=before,
             new=f"teléfono: {data['phone'] or '(vacío)'}; dirección: {data['address'] or '(vacía)'}",
         )
+
+
+def mfa_status(user):
+    from core import mfa
+
+    profile = mfa.profile_of(user)
+    return {"on": mfa.enabled(user), "required": mfa.required(user), "since": profile.mfa_enabled_at if profile else None}
 
 
 @login_required
@@ -174,6 +190,7 @@ def profile(request):
             "identity_form": identity_form,
             "client_form": client_form,
             "beneficiary": beneficiary,
+            "mfa_status": mfa_status(request.user),
             "breadcrumbs": [("Inicio", reverse("core:portal_home" if client_form else "core:dashboard")), ("Mi perfil", None)],
         },
     )

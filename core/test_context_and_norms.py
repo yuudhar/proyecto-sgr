@@ -12,7 +12,7 @@ from accounts.delegations import extra_delegations, listed_extra_delegations, sy
 from accounts.models import RoleProfile, UserRoleDelegation
 from core.access import SESSION_DELEGATION
 from core.models import AuditLog
-from core.testing import PASSWORD, PortalTestCase
+from core.testing import PASSWORD, PortalTestCase, post_login
 from operations.models import Activity, Commitment
 from organization.models import Delegation, Officer, Territory
 
@@ -261,7 +261,7 @@ class SwitchContextTests(ContextTestCase):
             self.assertEqual(self.client.get(reverse(name)).context["me_scope"]["name"], "Delegación Sur")
         self.client.logout()
         self.assertNotIn(SESSION_DELEGATION, self.client.session)
-        response = self.client.post(reverse("core:login"), {"username": "supervision1", "password": PASSWORD})
+        response = post_login(self.client, {"username": "supervision1", "password": PASSWORD})
         self.assertEqual(response.status_code, 302)
         self.assertEqual(self.client.get(reverse("core:dashboard")).context["me_scope"]["name"], "Delegación Norte")
 

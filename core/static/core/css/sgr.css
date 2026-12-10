@@ -1141,6 +1141,8 @@ th[aria-sort] .sort-link .bi {
   --bs-pagination-active-bg: #920000;
   --bs-pagination-active-border-color: #920000;
   --bs-pagination-border-color: #dad7d1;
+  flex-wrap: wrap; /* con muchas páginas pasa a otra línea en vez de salirse de la pantalla (WCAG 1.4.10) */
+  row-gap: .25rem;
 }
 
 
@@ -2507,6 +2509,90 @@ textarea.form-control {
 }
 
 
+/* Verificación en dos pasos (v56) */
+
+.login-step {
+  margin: 0 0 0.25rem;
+  color: var(--wine);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.mfa-steps {
+  margin: 0 0 1rem;
+  padding-left: 1.2rem;
+}
+
+.mfa-steps li + li {
+  margin-top: 0.3rem;
+}
+
+.mfa-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 1.25rem;
+  text-align: center;
+}
+
+.mfa-qr svg {
+  width: 12rem;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.mfa-qr figcaption {
+  color: var(--ink-soft);
+  font-size: 0.88rem;
+}
+
+.mfa-backup {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: .5rem;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+}
+.mfa-backup li {
+  border: 1px dashed var(--line, #d8d2cc);
+  border-radius: .5rem;
+  padding: .45rem .6rem;
+  text-align: center;
+}
+.mfa-backup code { font-size: 1rem; letter-spacing: .06em; color: inherit; }
+.mfa-backup li.is-used code { text-decoration: line-through; opacity: .55; }
+.mfa-backup small { display: block; color: var(--muted, #6b625b); }
+.mfa-secret {
+  display: inline-block;
+  margin-top: 0.25rem;
+  color: var(--ink);
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+  word-spacing: 0.2em;
+}
+
+.mfa-code {
+  max-width: 12rem;
+  font-size: 1.4rem;
+  letter-spacing: 0.3em;
+  text-align: center;
+}
+
+.mfa-panel {
+  max-width: 40rem;
+}
+
+.mfa-form {
+  margin-bottom: 0.75rem;
+}
+
+.login-card .mfa-code {
+  max-width: none;
+}
+
 @media print {
   .sidebar,
   .topbar,
@@ -2930,7 +3016,8 @@ textarea.form-control {
 .chart-panel {
   display: grid;
   gap: 1.5rem;
-  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  /* min(18rem, 100%): en pantallas de 320 px la columna no puede ser más ancha que el panel (WCAG 1.4.10) */
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
   padding: 1rem 1.25rem 1.25rem;
 }
 

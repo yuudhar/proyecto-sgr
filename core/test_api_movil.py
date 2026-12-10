@@ -11,7 +11,7 @@ from PIL import Image
 
 from core import api
 from core.models import AuditLog
-from core.testing import PASSWORD, PortalTestCase
+from core.testing import PASSWORD, PortalTestCase, enroll_mfa, mfa_code
 from evidence.models import Evidence, Validation
 from operations.models import Activity, Commitment
 
@@ -45,11 +45,16 @@ class ApiCase(PortalTestCase):
         Commitment.objects.filter(pk=self.commitment.pk).update(responsible_officer=self.officer)
         self.commitment.refresh_from_db()
         self.activity = Activity.objects.get(commitment=self.commitment)
+        enroll_mfa(self.user)  # v56: la cuenta ya activó su verificación en dos pasos
 
     def login(self, username=None, password=PASSWORD):
-        return self.client.post(
-            LOGIN, json.dumps({"usuario": username or self.username, "clave": password}), content_type="application/json"
-        )
+        from core import mfa
+
+        data = {"usuario": username or self.username, "clave": password}
+        account = User.objects.filter(username=data["usuario"]).first()
+        if account is not None and mfa.enabled(account):
+            data["codigo"] = mfa_code(account)
+        return self.client.post(LOGIN, json.dumps(data), content_type="application/json")
 
     def token(self):
         return self.login().json()["token"]
