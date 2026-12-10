@@ -241,6 +241,9 @@ if _env_bool("HTTPS"):
     SECURE_HSTS_PRELOAD = False
 
 DATABASES['default']['CONN_MAX_AGE'] = _env_int("DB_CONN_MAX_AGE", 0)
+
+# App móvil (v55): horas que dura el token de la API antes de pedir iniciar sesión de nuevo.
+API_TOKEN_HOURS = _env_int("SGR_API_TOKEN_HOURS", 12)
 if DATABASES['default']['ENGINE'].endswith('sqlite3') and not DEBUG:
     DATABASES['default']['OPTIONS'] = {
         "timeout": 20,

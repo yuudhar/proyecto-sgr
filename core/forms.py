@@ -134,6 +134,10 @@ class PortalAuthenticationForm(BootstrapFormMixin, AuthenticationForm):
             "Revisa que estén bien escritos: se distingue entre mayúsculas y minúsculas en la contraseña "
             "y en el usuario."
         ),
+        "too_many_attempts": (
+            "Hubo demasiados intentos fallidos con esta cuenta. Espera 15 minutos y vuelve a intentarlo, "
+            "o usa «¿Olvidaste tu contraseña?»."
+        ),
     }
 
     def __init__(self, *args, **kwargs):
@@ -146,6 +150,23 @@ class PortalAuthenticationForm(BootstrapFormMixin, AuthenticationForm):
         self.fields["password"].label = "Contraseña"
         self.fields["password"].widget.attrs.update({"autocomplete": "current-password"})
         self.style_fields()
+
+    def clean(self):
+        """v55 (OWASP A07): cinco claves equivocadas seguidas bloquean la cuenta 15 minutos desde esa dirección."""
+        from core import login_limit
+
+        username = self.cleaned_data.get("username")
+        if username and login_limit.blocked(self.request, username):
+            raise ValidationError(self.error_messages["too_many_attempts"], code="too_many_attempts")
+        try:
+            cleaned = super().clean()
+        except ValidationError as error:
+            if username and getattr(error, "code", None) == "invalid_login":
+                login_limit.failed(self.request, username)
+            raise
+        if username:
+            login_limit.clear(self.request, username)
+        return cleaned
 
 
 class CrudForm(BootstrapFormMixin, forms.ModelForm):
