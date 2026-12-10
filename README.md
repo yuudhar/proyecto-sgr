@@ -16,11 +16,12 @@ Qué hace cada parte del código (módulos, clases, funciones, modelos, plantill
 6. [Base de datos: migraciones y scripts](#base-de-datos-migraciones-y-scripts)
 7. [Despliegue en Amazon Linux 2023](#despliegue-en-amazon-linux-2023)
 8. [Datos y cuentas para la revisión en AWS](#datos-y-cuentas-para-la-revisión-en-aws)
-9. [Estado de cada módulo](#estado-de-cada-módulo)
-10. [Funciones operativas, simuladas y pendientes](#funciones-operativas-simuladas-y-pendientes)
-11. [Instrucciones de pruebas](#instrucciones-de-pruebas)
-12. [Entrega y evidencias (A4)](#entrega-y-evidencias-a4)
-13. [Estructura del proyecto](#estructura-del-proyecto)
+9. [App móvil y API](#app-móvil-y-api)
+10. [Estado de cada módulo](#estado-de-cada-módulo)
+11. [Funciones operativas, simuladas y pendientes](#funciones-operativas-simuladas-y-pendientes)
+12. [Instrucciones de pruebas](#instrucciones-de-pruebas)
+13. [Entrega y evidencias (A4)](#entrega-y-evidencias-a4)
+14. [Estructura del proyecto](#estructura-del-proyecto)
 
 ## Integrantes
 
@@ -196,7 +197,7 @@ Cada cargo tiene una **descripción** y una lista de **funciones**, según el de
 
 - `python manage.py corregir_datos_revision` muestra qué cambiaría en los datos de revisión ya cargados (cargos, identificadores, compromisos, ausencias, cambios de trimestre y metas) para que tengan sentido entre sí. No guarda nada.
 - `python manage.py corregir_datos_revision --aplicar` guarda los cambios. Se puede repetir sin problema. Después de corregir, no se debe volver a correr `cargar_datos_revision`.
-- Para crear las cuentas `editor_b` y `admin_b` de la Delegación Sur se entrega la contraseña con `--password` o con la variable `SGR_REVISION_PASSWORD`. Desde la v46, las cartas, ausencias y ajustes de Sur quedan registrados por `admin_b`. Desde la v49, el paso `periodos` reparte los períodos anuales en trimestres (metas, cartas, ajustes e indicadores incluidos), así los cambios de trimestre se pueden crear por pantalla. Desde la v47, el paso `restos` repara también los registros de pruebas hechas a mano que la auditoría marca (atenciones, gestiones, compromisos, evidencias e identificadores).
+- Para crear las cuentas `editor_b` y `admin_b` de la Delegación Sur se entrega la contraseña con `--password` o con la variable `SGR_REVISION_PASSWORD`. Desde la v46, las cartas, ausencias y ajustes de Sur quedan registrados por `admin_b`. Desde la v49, el paso `periodos` reparte los períodos anuales en trimestres (metas, cartas, ajustes e indicadores incluidos), así los cambios de trimestre se pueden crear por pantalla. Desde la v47, el paso `restos` repara también los registros de pruebas hechas a mano que la auditoría marca (atenciones, gestiones, compromisos, evidencias e identificadores). Desde la v55, el paso `avance` da a las metas de atenciones de 2026 un objetivo trimestral creíble (15 a 24) con las atenciones y evidencias aprobadas que explican su avance, y deja la meta de `editor_a` del trimestre en curso a una evidencia del verde (tarda unos segundos en un equipo y algunos minutos en el servidor).
 
 ### Respaldo y restauración
 
@@ -505,6 +506,35 @@ Si la base ya tenía las cuentas `cliente1` y `cliente2` (las de demostración),
 | 7. Editar con el editor y observar al lector sin F5 | `editor_a`, `lector_a` y `lector_b` | `lector_a` ve el cambio al instante; `lector_b` no recibe nada |
 | 8. Portal con dos clientes y rechazo de datos ajenos | `cliente1` y `cliente2` | Cada uno ve solo sus atenciones; el objeto del otro responde 404 |
 
+## App móvil y API
+
+La app `movil/` (Flutter, Android) es para el Funcionario en terreno: entra con su usuario y clave del sistema, ve los compromisos a su cargo y sube una foto o un archivo como evidencia de la atención del compromiso. La Jefatura la aprueba o rechaza en la web («Validar evidencias») y la app muestra el resultado y la observación.
+
+### API (`/api/v1/`)
+
+| Método y ruta | Qué hace | Respuestas |
+|---|---|---|
+| `POST /api/v1/sesion/` | `{"usuario", "clave"}` → `{"token", "vence_en_horas", "persona"}` | 200; 400 sin datos; 401 usuario o clave incorrectos; 403 cuenta que no puede usar la app; 429 tras cinco intentos fallidos (15 minutos) |
+| `GET /api/v1/yo/` | Nombre, cargo y delegación de la cuenta | 200; 401 |
+| `GET /api/v1/compromisos/` | Compromisos de los que la persona es responsable, en su delegación (abiertos primero) | 200; 401; 403 |
+| `GET /api/v1/compromisos/<id>/` | Detalle con su atención y sus evidencias (estado y observación de la revisión) | 200; 404 si no es suyo |
+| `POST /api/v1/compromisos/<id>/evidencias/` | Multipart con `archivo`: crea la evidencia, pendiente de revisión | 201; 400 archivo inválido; 404; 409 compromiso sin atención |
+
+Las peticiones llevan `Authorization: Bearer <token>`. El token vence a las `SGR_API_TOKEN_HOURS` horas (12 por omisión) y deja de servir si se cambia la clave o se desactiva la cuenta. Subir una evidencia pasa por las mismas validaciones, permisos y auditoría que la pantalla Evidencias. Apache ya envía `/api/` a Daphne con un límite de 12 MB por petición; no hay que cambiar nada en el servidor.
+
+### Compilar e instalar la app
+
+Requiere Flutter (probado con 3.47) y el SDK de Android (sirve Android Studio).
+
+```bash
+cd movil
+flutter pub get
+flutter test                   # prueba de la pantalla de ingreso
+flutter build apk --release    # build/app/outputs/flutter-apk/app-release.apk
+```
+
+El APK se copia al teléfono y se instala (hay que permitir «instalar apps desconocidas»). La app apunta por omisión al servidor de la revisión (`servidorPorDefecto` en `lib/api.dart`); otro servidor se escribe en «Cambiar servidor» en la pantalla de ingreso. Para probar contra el equipo de desarrollo con el teléfono conectado por USB: `adb reverse tcp:8000 tcp:8000` y servidor `http://localhost:8000`.
+
 ## Estado de cada módulo
 
 Todos los módulos leen y escriben en la base de datos real, con permisos por rol y alcance por delegación.
@@ -522,6 +552,7 @@ Todos los módulos leen y escriben en la base de datos real, con permisos por ro
 | Cambios de trimestre | Operación | Operativo | El funcionario pide pasar una atención a otro trimestre (automático al trimestre siguiente, o manual con una fecha) y Jefatura la aprueba o rechaza con su respuesta; al aprobar, la atención toma la fecha nueva; vista de tarjetas Pendiente, Aprobada y Rechazada; el trimestre de destino tiene que estar abierto y la fecha no puede ser futura |
 | Cartas (antes Felicitaciones y reclamos) | Operación | Operativo | Vista de tarjetas por tipo (felicitación o reclamo); solo el delegado las registra y el ajuste se genera solo |
 | Evidencias y validación | Operación | Operativo | Se sube el archivo; el verificador (su propio funcionario, sin elegirlo) aprueba, rechaza u observa, y vuelve a la evidencia revisada. Nadie valida la evidencia que subió |
+| App móvil del Funcionario | Teléfono Android (`movil/`) | Operativo | Compromisos propios, foto o archivo como evidencia, estado y observación de la revisión; la aprobación se hace en la web |
 | Tablero de delegación, Informes, Indicadores | Resultados | Operativo | Informes en CSV y Excel |
 | Delegaciones, Funcionarios, Territorios, Cargos, Ítems de cargo | Administración › Organización | Operativo | Ver, crear, editar y archivar en ventana modal |
 | Períodos, Metas, Ajustes | Administración › Planificación | Operativo | Semáforo con los umbrales del período |

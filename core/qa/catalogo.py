@@ -33,6 +33,7 @@ from core.qa.esperado_tubo_de_cartas import ESPERADO as _TUBO_DE_CARTAS
 from core.qa.esperado_eventos_organizacion import ESPERADO as _EVENTOS_ORGANIZACION
 from core.qa.esperado_v53_kanban_trimestre_directiva import ESPERADO as _V53
 from core.qa.esperado_v54 import ESPERADO as _V54
+from core.qa.esperado_v55 import ESPERADO as _V55
 
 REQUISITOS = {
     "A1-01": ("A1", "Login: usuario o correo más contraseña, validación y acceso según perfil"),
@@ -128,7 +129,10 @@ REQUISITOS = {
     "V53-03": ("Versión 53", "Botón Lista/Kanban en todas las pantallas con estado, que recuerda la elección; columnas con el total real y movimiento entre estados según los permisos"),
     "V53-04": ("Versión 53", "Directivas de organizaciones vinculadas al beneficiario con el mismo RUT: búsqueda por RUT que completa los datos conocidos, registro opcional como beneficiario y directivas en la ficha del beneficiario"),
     "V53-05": ("Versión 53", "Trimestres y períodos planificables hasta 10 años hacia adelante, con el tope avisado en el navegador y en el servidor"),
-    "V54-01": ("Versión 54", "Trimestre único: el período es el mismo para todas las delegaciones; «Agregar trimestre» crea uno solo, el formulario y el listado de períodos no tienen delegación, no se aceptan traslapes ni dos vigentes y la migración une los trimestres repetidos con sus metas, ajustes y felicitaciones"),
+    "V54-01": ("Versión 54", "Trimestre único: el período es el mismo para todas las delegaciones; «Agregar trimestre» crea uno solo, el formulario y el listado de períodos no tienen delegación, no se aceptan traslapes (pueden estar vigentes varios trimestres a la vez) y la migración une los trimestres repetidos con sus metas, ajustes y felicitaciones"),
+    "V55-01": ("Versión 55", "App móvil para el Funcionario en terreno: inicia sesión con un token que vence y se invalida al cambiar la clave, ve los compromisos a su cargo y sube fotos o archivos como evidencia de la atención del compromiso, con las mismas validaciones, permisos, delegación y auditoría que la web; la aprobación se hace en la web y la app ve el resultado"),
+    "V55-02": ("Versión 55", "Datos de revisión realistas para la presentación: las metas de atenciones de 2026 tienen un objetivo trimestral creíble (15 a 24) y cada funcionario tiene las atenciones con evidencia aprobada que explican su avance; el trimestre en curso muestra semáforos verde, ámbar y rojo"),
+    "V55-03": ("Versión 55", "Límite de intentos en el ingreso web (OWASP A07): cinco claves equivocadas seguidas bloquean la cuenta 15 minutos desde esa dirección, el bloqueo queda en la auditoría y un ingreso correcto reinicia el contador; la app móvil usa la misma regla"),
     "V54-02": ("Versión 54", "Kanban con arrastrar y soltar en Agenda colectiva, Compromisos, Tubo de cartas, Eventos, Atención y Cambios de trimestre: solo se iluminan las columnas permitidas, el servidor revisa cada cambio, los estados que piden datos abren el formulario con ese estado elegido y los botones de la tarjeta se mantienen para el teclado y las pantallas táctiles"),
     "V40-01": ("Versión 40", "Cambio de trimestre de una atención: el funcionario lo pide (automático al trimestre siguiente o manual con fecha) y Jefatura lo aprueba o rechaza con su respuesta; al aprobar la atención toma la fecha nueva, con revisiones de trimestre abierto, de fecha no futura, de límite diario y de alcance por delegación"),
     "V42-01": ("Versión 42", "Del solicitante externo de la agenda colectiva a su cuenta de cliente: botón en el compromiso, RUT, beneficiario creado o reutilizado y «Nuevo usuario» con el perfil Cliente ya elegido"),
@@ -363,7 +367,7 @@ CLASES = {
     "ReviewPasswordsTests": (["V36-01", "V36-02"], "Carga de datos de revisión: contraseñas", "Base de datos vacía; variables de entorno controladas por la prueba"),
     "ReviewAccountsTests": (["V36-02"], "Seis cuentas de prueba: permisos, aislamiento y portal", "Base de datos vacía y una ejecución de cargar_datos_revision"),
     "TeamAccountsTests": (["V51-04"], "Cuentas del equipo: admin, matias.cavieres y matias.quiroz", "Base de datos vacía y una ejecución de cargar_datos_revision"),
-    "ResetTests": (["V51-04"], "Volver a empezar: cargar_datos_revision --reiniciar", "Base de datos vacía; datos agregados por la prueba"),
+    "ResetTests": (["V51-04", "V55-02"], "Volver a empezar: cargar_datos_revision --reiniciar", "Base de datos vacía; datos agregados por la prueba"),
     "ReviewCompletenessTests": (["V52-03"], "Datos de revisión completos: observadas, comentarios, directivas y cargos", "Base de datos vacía y una ejecución de cargar_datos_revision"),
     "RoleSeedRequirementTests": (["V36-01", "V36-03"], "Roles y tipos de gestión que prepara la carga", "Base de datos vacía, sin roles"),
     "ReviewReadmeTests": (["V36-02", "V36-03"], "README de la revisión: cuentas, AWS, WebSocket y carga", _SIN_BD),
@@ -431,6 +435,11 @@ CLASES = {
     "QuarterAddTests": (["V54-01"], "Agregar trimestre para todas las delegaciones", _SEMILLA + "; sesión de Coordinación"),
     "PeriodListAndFormTests": (["V54-01"], "Listado y formulario de períodos sin delegación", _SEMILLA),
     "PeriodMergeTests": (["V54-01"], "Migración: unión de trimestres repetidos", _SEMILLA),
+    "ApiLoginTests": (["V55-01"], "App móvil: inicio de sesión", _SEMILLA),
+    "ApiTokenTests": (["V55-01"], "App móvil: token firmado con vencimiento", _SEMILLA),
+    "ApiCommitmentTests": (["V55-01"], "App móvil: compromisos propios", _SEMILLA + "; sesión de Funcionario por token"),
+    "WebLoginLimitTests": (["V55-03"], "Seguridad: límite de intentos de ingreso", _SEMILLA),
+    "ApiEvidenceUploadTests": (["V55-01"], "App móvil: subir evidencias y ver su revisión", _SEMILLA + "; sesión de Funcionario por token"),
     "KanbanDragTests": (["V54-02"], "Kanban: qué se arrastra y a qué columnas", _SEMILLA),
     "AttentionMoveTests": (["V54-02"], "Kanban de Atención: cambio de estado desde el tablero", _SEMILLA),
     "QuarterChangeDragTests": (["V54-02"], "Kanban de Cambios de trimestre: resolución al soltar", _SEMILLA + "; sesión de Jefatura"),
@@ -448,6 +457,6 @@ CLASES = {
 }
 
 ESPERADO = {}
-for _grupo in (_ACCESO, _MANTENEDORES, _INGRESO, _LISTADOS, _DESPLIEGUE, _VALIDACIONES, _ARCHIVOS_Y_FOTO, _ELIMINAR_Y_LISTADOS, _USUARIOS_ELIMINADOS, _TIEMPO_REAL, _RITMO_Y_COMPROMISOS, _RESULTADOS_Y_CALCULO, _CODES_SEARCH_AND_CHARTS, _REGLAS_PUNTAJE, _CIERRE_Y_AUSENCIAS, _FELICITACIONES_EQUIPO_Y_JJVV, _TUBO_DE_TRABAJO, _CLIENTE_Y_RECORTE, _ERRORES, _LISTADO_Y_PERFIL, _CARGA_REVISION, _ENSAYO_REVISION, _CARTAS_Y_COMPROMISOS, _DIRECTIVA_Y_SOLICITANTE, _CAMBIO_DE_TRIMESTRE, _LIMITE_DE_FECHAS, _CLIENTE_DESDE_COMPROMISO, _AVISO_DE_EDICION, _COMENTARIOS, _RESPALDO, _FUNCIONES_DE_CARGO, _TUBO_DE_CARTAS, _EVENTOS_ORGANIZACION, _V53, _V54, ):
+for _grupo in (_ACCESO, _MANTENEDORES, _INGRESO, _LISTADOS, _DESPLIEGUE, _VALIDACIONES, _ARCHIVOS_Y_FOTO, _ELIMINAR_Y_LISTADOS, _USUARIOS_ELIMINADOS, _TIEMPO_REAL, _RITMO_Y_COMPROMISOS, _RESULTADOS_Y_CALCULO, _CODES_SEARCH_AND_CHARTS, _REGLAS_PUNTAJE, _CIERRE_Y_AUSENCIAS, _FELICITACIONES_EQUIPO_Y_JJVV, _TUBO_DE_TRABAJO, _CLIENTE_Y_RECORTE, _ERRORES, _LISTADO_Y_PERFIL, _CARGA_REVISION, _ENSAYO_REVISION, _CARTAS_Y_COMPROMISOS, _DIRECTIVA_Y_SOLICITANTE, _CAMBIO_DE_TRIMESTRE, _LIMITE_DE_FECHAS, _CLIENTE_DESDE_COMPROMISO, _AVISO_DE_EDICION, _COMENTARIOS, _RESPALDO, _FUNCIONES_DE_CARGO, _TUBO_DE_CARTAS, _EVENTOS_ORGANIZACION, _V53, _V54, _V55, ):
     for _clase, _metodos in _grupo.items():
         ESPERADO.setdefault(_clase, {}).update(_metodos)

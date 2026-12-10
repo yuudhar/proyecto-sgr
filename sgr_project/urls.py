@@ -7,6 +7,7 @@ from core.views import PortalLoginView, PortalLogoutView
 
 urlpatterns = [
     path('salud/', salud, name='salud'),
+    path('api/v1/', include(('core.api_urls', 'api'))),
     path('admin/', admin.site.urls),
     path('accounts/login/', PortalLoginView.as_view()),
     path('accounts/logout/', PortalLogoutView.as_view()),

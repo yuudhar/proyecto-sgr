@@ -2342,6 +2342,171 @@ textarea.form-control {
 
 
 
+/* Barra lateral y barra superior en rojo, igual que la app móvil.
+   La tarjeta de la delegación y el punto de color mantienen el color propio de cada delegación. */
+
+.sidebar {
+  --bs-offcanvas-bg: var(--wine);
+  --bs-offcanvas-color: #fff;
+  --bs-offcanvas-border-color: var(--wine-dark);
+  color: #fff;
+}
+
+.sidebar .offcanvas-header {
+  border-bottom-color: rgba(255, 255, 255, 0.2);
+}
+
+.sidebar .btn-close {
+  filter: invert(1) grayscale(100%) brightness(200%);
+}
+
+.sidebar-sticky {
+  background: var(--wine);
+}
+
+@media (min-width: 992px) {
+  .sidebar {
+    background: var(--wine);
+  }
+
+  .sidebar-sticky {
+    border-right-color: var(--wine-dark);
+  }
+}
+
+.sidebar-brand .brand-name {
+  color: #fff;
+}
+
+.sidebar-brand .brand-sub {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.sidebar .scope-card {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.55);
+}
+
+.side-link,
+.side-link:hover {
+  color: #fff;
+}
+
+.side-link .bi {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.side-link:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.side-link.active {
+  background: #fff;
+  box-shadow: inset 4px 0 0 var(--wine-deep);
+  color: var(--wine);
+}
+
+.side-link.active .bi {
+  color: var(--wine);
+}
+
+.side-group {
+  border-top-color: rgba(255, 255, 255, 0.2);
+}
+
+.side-group-toggle,
+.side-section {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.side-group-toggle:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+.sidebar a:focus-visible,
+.sidebar button:focus-visible,
+.topbar a:focus-visible,
+.topbar button:focus-visible,
+.topbar select:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.topbar {
+  border-bottom-color: var(--wine-dark);
+  background: var(--wine);
+  color: #fff;
+}
+
+.escudo-topbar {
+  padding: 0.15rem;
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+.topbar-inst {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.topbar-scope {
+  border-color: rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.topbar-quarter .bi,
+.topbar-quarter-range,
+.topbar-context-label {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.topbar .topbar-select {
+  background-color: transparent;
+  --bs-form-select-bg-img: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23ffffff' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+  color: #fff;
+}
+
+.topbar-select:hover {
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+.topbar-select option {
+  color: var(--ink);
+  background: #fff;
+}
+
+.topbar-name,
+.topbar-name:hover {
+  color: #fff;
+}
+
+.topbar-name:hover .topbar-label {
+  text-decoration-color: #fff;
+}
+
+.topbar-role {
+  background: #fff;
+  color: var(--wine);
+}
+
+.topbar .btn-outline-secondary {
+  --bs-btn-color: #fff;
+  --bs-btn-border-color: rgba(255, 255, 255, 0.6);
+  --bs-btn-hover-color: var(--wine);
+  --bs-btn-hover-bg: #fff;
+  --bs-btn-hover-border-color: #fff;
+  --bs-btn-active-color: var(--wine);
+  --bs-btn-active-bg: #fff;
+  --bs-btn-active-border-color: #fff;
+}
+
+.topbar .context-apply {
+  --bs-btn-color: #fff;
+  --bs-btn-border-color: #fff;
+}
+
+
 @media print {
   .sidebar,
   .topbar,

@@ -21,7 +21,12 @@ Qué corrige (solo toca datos de revisión: se reconocen por sus textos, orígen
   funcionario fuera del formato ``F-0000``;
 * periodos (v49): cada período anual pasa a cuatro trimestres (se archiva el anual): las metas, las felicitaciones y reclamos y los ajustes
   se reparten en los trimestres y los indicadores se recalculan;
-* metas: la meta de atenciones se acerca a lo que de verdad se puede cumplir y se recalculan los indicadores.
+* metas: la meta de atenciones se acerca a lo que de verdad se puede cumplir y se recalculan los indicadores;
+* avance (v55): las metas de atenciones de 2026 pasan a un objetivo creíble por trimestre (15 a 24 atenciones) y cada
+  funcionario recibe las atenciones con evidencia aprobada que explican su avance (también en las metas del cargo, como
+  las entregas de ayudas del Gestor Social), de modo que los semáforos muestran
+  una mezcla real (la mayoría en verde en los trimestres pasados; verde, ámbar y rojo en el trimestre en curso). La meta
+  de Tomás Aravena (``editor_a``) del trimestre en curso queda a una evidencia aprobada del verde, para la demostración.
 
 Cómo se usa
 -----------
@@ -31,7 +36,9 @@ Se puede repetir: lo que ya está corregido no se vuelve a tocar. Con ``--solo c
 Después de corregir, no se debe volver a correr ``cargar_datos_revision`` (volvería a crear los cargos y los
 identificadores de antes).
 """
+import math
 import os
+import random
 import statistics
 from collections import defaultdict
 from datetime import date, timedelta
@@ -55,11 +62,20 @@ from core.management.commands import cargar_datos_revision as carga
 from evidence.models import Evidence, Validation
 from operations import tube
 from operations.models import Activity, Commitment, Followup, QuarterChangeRequest, TubeItem
-from organization.models import Item, Officer, Position, PositionItem, Service, Territory
+from organization.models import Beneficiary, Delegation, Item, Officer, Position, PositionItem, Service, Territory
+from planning import absences as absence_rules
 from planning import calculation
 from planning import feedback as feedback_rules
 from planning.models import Absence, Adjustment, Feedback, Goal, Indicator, Period
 from planning.pace import weekdays_between
+
+# v55: objetivo trimestral de atenciones (por funcionario) y reparto del cumplimiento: ((desde, hasta) %, peso)
+AVANCE_SEMILLA = 55
+AVANCE_OBJETIVOS = (15, 18, 20, 24)
+AVANCE_TRIMESTRE_EN_CURSO = (((80, 104), 40), ((60, 79), 35), ((30, 58), 25))
+AVANCE_TRIMESTRE_PASADO = (((80, 112), 60), ((60, 79), 28), ((35, 58), 12))
+AVANCE_PENDIENTES = 0.12  # en el trimestre en curso: atenciones recientes con la evidencia todavía por revisar
+AVANCE_CUENTA_DEMO = "editor_a"
 
 # cargo de demostración -> cargo del descriptor 2026
 CARGOS = {
@@ -97,7 +113,7 @@ NOTA_POR_TIPO = {
     "compensatory": "Día compensatorio",
 }
 
-PASOS = ("cargos", "identificadores", "clasificacion", "estados", "compromisos", "ausencias", "trimestres", "autoria", "restos", "periodos", "metas", "tubo")
+PASOS = ("cargos", "identificadores", "clasificacion", "estados", "compromisos", "ausencias", "trimestres", "autoria", "restos", "periodos", "metas", "avance", "tubo")
 
 
 def fila_de(texto):
@@ -889,3 +905,243 @@ class Command(BaseCommand):
         self.hecho(f"metas de atenciones con una meta alcanzable ({objetivo})", len(propias))
         for periodo in {g.period for g in propias}:
             self.hecho("indicadores nuevos recalculados", calculation.recalculate_period(periodo, force=True))
+
+    # ------------------------------------------------------------------------------------------------------------
+    # 11. Avance de las metas (v55)
+    # ------------------------------------------------------------------------------------------------------------
+    def avance(self):
+        """Metas de atenciones de 2026 con un objetivo creíble y el avance que las explica.
+
+        Solo toca las metas de revisión que todavía tienen un objetivo de juguete (menos de 15 atenciones por
+        trimestre): por eso se puede repetir. Las atenciones nuevas siguen las mismas reglas que las del sistema:
+        del funcionario de la meta, con el ítem de la meta, contacto y teléfono (puntúan), en días hábiles sin
+        ausencias y con un máximo de siete por día; cada una deja su actividad en el tubo de cartas y su evidencia
+        (un PDF real en disco) aprobada por la jefatura de su delegación uno a tres días después de subirse.
+        """
+        metas = list(
+            Goal._base_manager.filter(
+                deleted_at__isnull=True,
+                unit="atenciones",
+                officer__isnull=False,
+                target_value__lt=15,
+                period__deleted_at__isnull=True,
+                period__start_date__year=2026,
+                period__start_date__lte=self.hoy,
+            )
+            .select_related("period", "officer__delegation", "item")
+            .order_by("period__start_date", "officer_id", "pk")
+        )
+        if not metas:
+            return
+        azar = random.Random(AVANCE_SEMILLA)
+        demo = UserProfile.objects.filter(user__username=AVANCE_CUENTA_DEMO).values_list("officer_id", flat=True).first()
+        revisores = self.revisores_por_delegacion()
+        servicios = {s.name: s for s in Service.objects.filter(name__in=[f[1] for f in CLASIFICACION if f[1]])}
+        personas = list(
+            Beneficiary.objects.filter(deleted_at__isnull=True).exclude(phone__isnull=True).exclude(phone="")
+            .order_by("pk")
+        )
+        if not personas or not revisores:
+            self.aviso("avance: no hay beneficiarios con teléfono o jefaturas que validen; no se generó avance")
+            return
+        ocupados = defaultdict(int)  # (funcionario, día) -> atenciones de ese día
+        claves = set()
+        for oficial, dia, persona in Activity._base_manager.filter(date__year=2026).values_list(
+            "author_officer_id", "date", "beneficiary_id"
+        ):
+            ocupados[(oficial, dia)] += 1
+            claves.add((oficial, dia, persona))
+
+        # Las metas del cargo (por ejemplo, entregas de ayudas del Gestor Social) se completan en la misma corrida:
+        # cada funcionario del cargo recibe su propio avance.
+        periodos = {m.period_id for m in metas}
+        del_cargo = list(
+            Goal._base_manager.filter(deleted_at__isnull=True, officer__isnull=True, position__isnull=False, period_id__in=periodos)
+            .select_related("period", "item")
+            .order_by("period__start_date", "pk")
+        )
+        tareas = []  # (meta, funcionario)
+        for meta in metas:
+            meta.target_value = Decimal(AVANCE_OBJETIVOS[meta.officer_id % len(AVANCE_OBJETIVOS)])
+            Goal._base_manager.filter(pk=meta.pk).update(target_value=meta.target_value)
+            self.hecho("metas de atenciones con un objetivo trimestral creíble")
+            tareas.append((meta, meta.officer))
+        for meta in del_cargo:
+            for oficial in calculation.officers_of(meta):
+                tareas.append((meta, oficial))
+        self.hecho("metas del cargo con avance de sus funcionarios", len(del_cargo))
+
+        nuevas = []  # (atención, aprobada)
+        for meta, oficial in tareas:
+            filas_meta = [f for f in CLASIFICACION if f[2] == meta.item.name and not f[3]]
+            if not filas_meta:
+                continue
+            periodo = meta.period
+            en_curso = periodo.start_date <= self.hoy <= periodo.end_date
+            dias_ausente = absence_rules.absence_days(oficial.pk, periodo)
+            objetivo = absence_rules.adjusted_target(meta.target_value, periodo, dias_ausente)
+            ya = calculation.valid_activities(meta, oficial).count()
+            if en_curso and oficial.pk == demo and meta.officer_id:
+                quiero = max(0, math.ceil(objetivo * periodo.collective_threshold / 100) - 1)
+            else:
+                (desde, hasta) = carga.elegir_con_peso(
+                    azar, AVANCE_TRIMESTRE_EN_CURSO if en_curso else AVANCE_TRIMESTRE_PASADO
+                )
+                quiero = round(float(objetivo) * azar.randint(desde, hasta) / 100)
+            faltan = max(0, quiero - ya)
+            pendientes = round(faltan * AVANCE_PENDIENTES) if en_curso else 0
+            dias = self.dias_disponibles(oficial, periodo, ocupados)
+            for numero in range(faltan + pendientes):
+                aprobada = numero < faltan
+                ultimo = dias if aprobada else [d for d in dias if (self.hoy - d).days <= 10] or dias
+                for _intento in range(40):
+                    if not ultimo:
+                        break
+                    dia = azar.choice(ultimo)
+                    persona = azar.choice(personas)
+                    if (oficial.pk, dia, persona.pk) in claves or ocupados[(oficial.pk, dia)] >= 7:
+                        continue
+                    claves.add((oficial.pk, dia, persona.pk))
+                    ocupados[(oficial.pk, dia)] += 1
+                    texto, servicio, _item, _visita = azar.choice(filas_meta)
+                    atencion = Activity(
+                        date=dia,
+                        request_description=texto + ".",
+                        action_taken=azar.choice(carga.ACCIONES_TOMADAS),
+                        contact_name=persona.name,
+                        phone=persona.phone,
+                        beneficiary=persona,
+                        requester_kind=Activity.RequesterKind.NATURAL,
+                        status=Activity.Status.CLOSED if aprobada else Activity.Status.IN_PROGRESS,
+                        requires_visit=False,
+                        requester_is_delegate=False,
+                        item=meta.item,
+                        service=servicios.get(servicio),
+                        delegation_id=oficial.delegation_id,
+                        author_officer=oficial,
+                    )
+                    atencion.refresh_scoring()
+                    nuevas.append((atencion, aprobada))
+                    break
+        if nuevas:
+            self.guardar_avance(nuevas, revisores, azar)
+        for periodo in {m.period for m in metas}:
+            self.hecho("indicadores nuevos recalculados", calculation.recalculate_period(periodo, force=True))
+
+    def revisores_por_delegacion(self):
+        """Quién valida en cada delegación: la cuenta de jefatura de revisión (admin_a, admin_b) o su Delegado."""
+        revisores = {}
+        for perfil in UserProfile.objects.filter(user__username__in=["admin_a", "admin_b"], officer__isnull=False).select_related("officer"):
+            revisores[perfil.officer.delegation_id] = perfil.officer
+        for delegado in Officer.objects.filter(deleted_at__isnull=True, position__name="Delegado").order_by("pk"):
+            revisores.setdefault(delegado.delegation_id, delegado)
+        return revisores
+
+    def dias_disponibles(self, oficial, periodo, ocupados):
+        hasta = min(periodo.end_date, self.hoy - timedelta(days=1))
+        libres = set()
+        for ausencia in Absence._base_manager.filter(deleted_at__isnull=True, officer=oficial).values_list("start_date", "end_date"):
+            dia = ausencia[0]
+            while dia <= ausencia[1]:
+                libres.add(dia)
+                dia += timedelta(days=1)
+        dias = []
+        dia = periodo.start_date
+        while dia <= hasta:
+            if dia.weekday() < 5 and dia not in libres and ocupados[(oficial.pk, dia)] < 7:
+                dias.append(dia)
+            dia += timedelta(days=1)
+        return dias
+
+    def guardar_avance(self, nuevas, revisores, azar):
+        atenciones = [a for a, _ in nuevas]
+        Activity.objects.bulk_create(atenciones, batch_size=500)
+        if any(a.pk is None for a in atenciones):  # bases que no devuelven el id al insertar en bloque
+            ids = {
+                (o, d, b): pk
+                for pk, o, d, b in Activity._base_manager.filter(date__year=2026).values_list(
+                    "pk", "author_officer_id", "date", "beneficiary_id"
+                )
+            }
+            for a in atenciones:
+                a.pk = ids[(a.author_officer_id, a.date, a.beneficiary_id)]
+        sellos = []
+        for indice, a in enumerate(atenciones):
+            a.created_at = carga.momento(a.date, indice)
+            sellos.append(a)
+        Activity.objects.bulk_update(sellos, ["created_at"], batch_size=500)
+        self.hecho("atenciones nuevas que explican el avance de las metas", len(atenciones))
+
+        TubeItem.objects.bulk_create(
+            [
+                TubeItem(
+                    title=tube.title_for(a),
+                    description=a.request_description,
+                    requester=tube.requester_of(a)[:100],
+                    entered_date=a.date,
+                    due_date=tube.due_date_for(a),
+                    status=tube.status_for(a),
+                    responsible_officer_id=a.author_officer_id,
+                    delegation_id=a.delegation_id,
+                    activity_id=a.pk,
+                )
+                for a in atenciones
+            ],
+            batch_size=500,
+        )
+
+        siguiente = {}
+        evidencias, momentos = [], {}
+        delegaciones = {d.pk: d for d in Delegation.objects.filter(pk__in={a.delegation_id for a in atenciones})}
+        for indice, (a, aprobada) in enumerate(nuevas):
+            prefijo = carga.prefijo_evidencia(delegaciones[a.delegation_id])
+            if prefijo not in siguiente:
+                usados = [
+                    int(c[len(prefijo):]) for c in Evidence._base_manager.filter(unique_code__startswith=prefijo)
+                    .values_list("unique_code", flat=True) if c[len(prefijo):].isdigit()
+                ]
+                siguiente[prefijo] = max(usados, default=0) + 1
+            codigo = f"{prefijo}{siguiente[prefijo]:04d}"
+            siguiente[prefijo] += 1
+            contenido = carga.pdf_minimo(f"Registro de atencion {a.date:%d/%m/%Y} - {a.contact_name}")
+            evidencia = Evidence(
+                unique_code=codigo,
+                review_status=Evidence.ReviewStatus.APPROVED if aprobada else Evidence.ReviewStatus.PENDING,
+                activity_id=a.pk,
+                author_officer_id=a.author_officer_id,
+                metadata="\n".join(
+                    [f"Archivo original: {codigo.lower()}.pdf", "Tipo: PDF", f"Tamaño: {len(contenido) / 1024:.1f} KB"]
+                ),
+            )
+            evidencia.file_link.save(f"{codigo.lower()}.pdf", ContentFile(contenido), save=False)
+            subida = carga.momento(min(a.date + timedelta(days=azar.randint(0, 1)), self.hoy), indice)
+            revision = subida + timedelta(days=azar.randint(1, 3))
+            if revision.date() >= self.hoy:
+                revision = subida + timedelta(hours=2)
+            momentos[codigo] = (subida, revision, aprobada, a.delegation_id)
+            evidencias.append(evidencia)
+        Evidence.objects.bulk_create(evidencias, batch_size=500)
+        guardadas = {e.unique_code: e for e in Evidence._base_manager.filter(unique_code__in=list(momentos))}
+        for codigo, e in guardadas.items():
+            e.created_at = e.uploaded_at = momentos[codigo][0]
+        Evidence.objects.bulk_update(list(guardadas.values()), ["created_at", "uploaded_at"], batch_size=500)
+        self.hecho("evidencias de esas atenciones (aprobadas o por revisar)", len(guardadas))
+
+        Validation.objects.bulk_create(
+            [
+                Validation(
+                    evidence_id=e.pk,
+                    reviewer_officer=revisores[momentos[codigo][3]],
+                    decision=Validation.Decision.APPROVED,
+                    result="Evidencia conforme, se aprueba.",
+                    notes="",
+                )
+                for codigo, e in guardadas.items()
+                if momentos[codigo][2]
+            ],
+            batch_size=500,
+        )
+        validaciones = list(Validation._base_manager.filter(evidence__unique_code__in=list(momentos)).select_related("evidence"))
+        for v in validaciones:
+            v.created_at = v.date = momentos[v.evidence.unique_code][1]
+        Validation.objects.bulk_update(validaciones, ["created_at", "date"], batch_size=500)

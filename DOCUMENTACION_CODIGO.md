@@ -40,6 +40,7 @@ templates/                marco general, errores y pantallas sin sesión
 deploy/                   archivos para instalar y actualizar en el servidor
 sql/                      estructura de la base de datos (sgr_django.sql)
 docs/                     documentos del proyecto (incluye DIAGRAMA_MODELOS.md, el diagrama de modelos)
+movil/                    app móvil del Funcionario en terreno (Flutter, Android; v55)
 tools/                    herramientas de pruebas de estrés, de capturas, del ensayo de la revisión y el generador del diagrama de modelos
 ```
 
@@ -160,6 +161,7 @@ Configuración del proyecto. Lee las variables de entorno (archivo `.env` en des
 | `MEDIA_URL` | Dirección base de los archivos subidos. |
 | `EVIDENCE_MAX_MB` | Tamaño máximo de una evidencia, en MB (10). |
 | `PHOTO_MAX_MB` | Tamaño máximo de una foto de perfil, en MB (2). |
+| `API_TOKEN_HOURS` | Horas que dura el token de la app móvil (`SGR_API_TOKEN_HOURS`, 12 por omisión; v55). |
 | `DATA_UPLOAD_MAX_MEMORY_SIZE` | Tamaño máximo de los datos de una petición sin archivos (2 MB). |
 | `FILE_UPLOAD_PERMISSIONS` | Permisos con que se guardan los archivos subidos (0o640). |
 | `CSRF_TRUSTED_ORIGINS` | Orígenes de confianza para los formularios (`CSRF_TRUSTED_ORIGINS`). |
@@ -191,6 +193,7 @@ Rutas de primer nivel: la revisión de estado `/salud/`, el Django Admin en `/ad
 | `/accounts/reset/done/` | `RedirectView.as_view(pattern_name='core:login')` |  |
 | `/accounts/reset/<uidb64>/<token>/` | `RedirectView.as_view(pattern_name='accounts:recover_confirm')` |  |
 | `/accounts/` | `include('django.contrib.auth.urls')` |  |
+| `/api/v1/` | `include(('core.api_urls', 'api'))` (v55, app móvil) |  |
 | `/` | `include('accounts.urls')` |  |
 | `/` | `include('core.urls')` |  |
 
@@ -277,10 +280,10 @@ Opciones del modelo (`Meta`): `ordering` = `('created_at', 'id')`; índice `core
 - `organization/descriptor.py`: el descriptor de funciones 2026 de las Delegaciones Municipales como datos: siete cargos (Delegado, Gestor Social, Apoyo Administrativo, Organizaciones Comunitarias, Gestor de Compras y Proyectos, Gestión y Planificación y Coordinador de Servicios Comunitarios) con su descripción y sus funciones.
 - `python manage.py cargar_funciones_cargos`: crea los cargos que falten (vigencia desde el 1 de enero de 2026), carga la descripción solo si está vacía y agrega las funciones que no existan con ese texto. Se puede repetir sin duplicar y no pisa lo que se editó a mano ni toca los demás cargos.
 
-#### `core/management/commands/corregir_datos_revision.py` (v45, ampliado hasta la v49)
+#### `core/management/commands/corregir_datos_revision.py` (v45, ampliado hasta la v55)
 
 - Comando que deja coherentes los datos de revisión ya cargados. Sin `--aplicar` corre dentro de una transacción que se deshace (simulación) y muestra cuántos registros cambiaría por paso; con `--aplicar` guarda y deja un evento en la auditoría. `--solo` elige pasos y `--password` entrega la clave de `editor_b` y `admin_b`.
-- Pasos, en este orden: `cargos` (cargos de demostración → cargos del descriptor 2026, ítems de cargo al 100 %), `identificadores` (`REV-N-001` → `F-1001`, o el siguiente número libre si ya es de otra persona), `clasificacion` (servicio, ítem y visita según la solicitud, con la tabla `CLASIFICACION`), `estados` (estado de la atención según sus acciones y gestiones), `compromisos` (los de tubo y de terreno salen de su atención; sin fechas de solicitud futuras; «Realizados» con fecha ya cumplida; vencidos que avanzan), `ausencias` (observación según el tipo, días hábiles, sin atenciones encima), `trimestres` (orden de fechas y cuentas de Sur), `autoria` (v46: cartas, ausencias y ajustes de Sur registrados por `admin_b`) `restos` (v47: repara en cualquier registro lo que la auditoría marca: atenciones, gestiones, compromisos, evidencias e identificadores; en la simulación no escribe archivos), `periodos` (v49: cada período anual pasa a cuatro trimestres calendario, se archiva el anual, las metas se copian a cada trimestre y las cartas y ajustes pasan al trimestre de su fecha) y `metas` (meta alcanzable y recálculo).
+- Pasos, en este orden: `cargos` (cargos de demostración → cargos del descriptor 2026, ítems de cargo al 100 %), `identificadores` (`REV-N-001` → `F-1001`, o el siguiente número libre si ya es de otra persona), `clasificacion` (servicio, ítem y visita según la solicitud, con la tabla `CLASIFICACION`), `estados` (estado de la atención según sus acciones y gestiones), `compromisos` (los de tubo y de terreno salen de su atención; sin fechas de solicitud futuras; «Realizados» con fecha ya cumplida; vencidos que avanzan), `ausencias` (observación según el tipo, días hábiles, sin atenciones encima), `trimestres` (orden de fechas y cuentas de Sur), `autoria` (v46: cartas, ausencias y ajustes de Sur registrados por `admin_b`) `restos` (v47: repara en cualquier registro lo que la auditoría marca: atenciones, gestiones, compromisos, evidencias e identificadores; en la simulación no escribe archivos), `periodos` (v49: cada período anual pasa a cuatro trimestres calendario, se archiva el anual, las metas se copian a cada trimestre y las cartas y ajustes pasan al trimestre de su fecha) `metas` (meta alcanzable y recálculo) y `avance` (v55: objetivo trimestral de 15 a 24 atenciones para las metas de 2026 que tenían un objetivo de juguete, más las atenciones con evidencia aprobada que explican el avance de cada funcionario, también en las metas del cargo, con reparto de semáforos fijo por semilla; la meta de `editor_a` del trimestre en curso queda a una evidencia del verde). `guardar_avance` inserta en bloque las atenciones, sus actividades del tubo de cartas, las evidencias (con su PDF en disco) y las validaciones, y después se recalculan los indicadores una vez por período.
 - `huerfano_de(a)` (v48): devuelve el compromiso suelto que ya nació de la atención `a` (mismo origen y sin atención enlazada), para reutilizarlo en vez de crear un duplicado.
 - Solo toca lo que reconoce como dato de revisión (textos de solicitud, orígenes de compromiso, observaciones de ausencia, motivos de cambio de trimestre, cargos de demostración). Se puede repetir: lo ya corregido no cambia.
 
@@ -309,6 +312,32 @@ Respaldo de la base y de los archivos subidos, en `BACKUP_DIR` (`respaldos/` o `
 
 - `python manage.py respaldar [--dias N] [--sin-limpiar] [--listar]`: hace un respaldo, aplica la retención y lista lo que hay. Termina con error si falla (el temporizador lo muestra en `systemctl status`).
 - `python manage.py restaurar_respaldo <sello> [--confirmar] [--sin-archivos]`: sin `--confirmar` solo muestra qué haría; con ella restaura y dice el nombre de la copia de seguridad que dejó.
+
+#### `core/login_limit.py` (límite de intentos de ingreso, v55)
+
+Regla común del ingreso web (`PortalAuthenticationForm.clean`) y de la app (`api.login`), pedida por la prueba OWASP A07. La clave de caché combina el ámbito (`web` o `api`), la dirección IP y el usuario en minúsculas.
+
+- **`blocked(request, username, scope)`**: si la cuenta ya llegó a `LIMIT` (5) fallos desde esa dirección dentro de `WINDOW` (15 minutos).
+- **`failed(request, username, scope)`**: suma un fallo; al llegar al límite deja «Ingreso bloqueado por intentos fallidos» en la auditoría de la cuenta, si existe.
+- **`clear(request, username, scope)`**: reinicia el contador tras un ingreso correcto.
+
+#### `core/api.py` y `core/api_urls.py` (API de la app móvil, v55)
+
+API JSON para la app del Funcionario en terreno. Sin tablas nuevas.
+
+- **`make_token(user)` / `user_from_token(token)`**: el token es `django.core.signing` con el id de la cuenta y `fingerprint(user)`, un HMAC de la contraseña cifrada y del estado de la cuenta. Vence a las `API_TOKEN_HOURS` horas; si la clave cambia o la cuenta se desactiva, la huella ya no coincide y el token deja de servir.
+- **`can_use_app(user)`**: no es Cliente, tiene ficha de funcionario y permiso para crear evidencias.
+- **`api_view`**: decorador que lee `Authorization: Bearer`, deja la cuenta en `request.user` (sin sesión ni cookies, exento de CSRF porque no usa cookies) y responde 401 o 403 en JSON.
+- **`own_commitments(request)`**: compromisos de los que la persona es responsable en su delegación, sin archivados, abiertos primero y por fecha. Todas las vistas parten de aquí, así que un compromiso ajeno responde 404.
+- **`login`**: valida usuario y clave con el mismo backend del ingreso web; cuenta los intentos fallidos con `core/login_limit.py` (ámbito `api`; 5 intentos, 15 minutos) y deja el ingreso o el rechazo en la auditoría.
+- **`upload_evidence`**: arma el formulario de la pantalla Evidencias (`CrudCreateView.make_form`) con la atención del compromiso y el funcionario de la cuenta, y lo guarda con `CrudCreateView.save`: así aplica las mismas validaciones de archivo, el código `EVD-…`, los metadatos, el aviso en vivo y la auditoría que la web.
+- **`commitment_data` / `evidence_data`**: lo que ve la app; la observación de una evidencia es la de su última validación.
+
+#### `movil/` (app Flutter, v55)
+
+- `lib/api.dart`: cliente de la API. Guarda servidor, token y persona en `flutter_secure_storage` (Keystore de Android); traduce los errores de red a mensajes en español; un 401 lleva de vuelta al ingreso.
+- `lib/main.dart`: pantallas `PantallaIngreso`, `PantallaCompromisos` y `PantallaCompromiso` (detalle, subir foto con `image_picker`, evidencias con su estado y observación; botón Actualizar y gesto de deslizar).
+- `android/app/src/main/res/xml/network_security_config.xml`: HTTP sin cifrar solo hacia el servidor de la revisión y el equipo de desarrollo.
 
 #### `core/clients.py` (perfil Cliente, v33)
 
