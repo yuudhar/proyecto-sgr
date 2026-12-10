@@ -17,6 +17,26 @@ Nombres que cambiaron en la v27 (los textos antiguos los mencionan con el nombre
 | `core/qa/esperado_vNN.py` | `core/qa/esperado_<tema>.py` (mismo tema que su archivo de pruebas) |
 | `sql/*.sql` (todos) | `sql/sgr_django.sql` (estructura vigente) |
 
+## Versión 55
+
+App móvil para el Funcionario en terreno (carpeta `movil/`, Flutter), la API que usa (`/api/v1/`) y datos de revisión con metas y avances realistas para la presentación. No hay migraciones ni tablas nuevas; no hay que correr `seed_roles`.
+
+### Qué cambia
+
+- **API de la app** (`core/api.py`, `core/api_urls.py`): `POST /api/v1/sesion/` entrega un token; `GET /api/v1/yo/`, `GET /api/v1/compromisos/`, `GET /api/v1/compromisos/<id>/` y `POST /api/v1/compromisos/<id>/evidencias/` (multipart, campo `archivo`). El token es una firma de Django con el id de la cuenta y una huella de su contraseña: vence a las `SGR_API_TOKEN_HOURS` horas (12 por omisión) y deja de servir si la persona cambia su clave o su cuenta se desactiva. No usa la cookie de sesión.
+- **Mismas reglas que la web:** subir una evidencia usa el formulario y el guardado de la pantalla Evidencias (tipo real del archivo, tamaño máximo, código `EVD-…`, metadatos, aviso en vivo y «Registro creado» en la auditoría). Solo se ven y reciben evidencias los compromisos de los que la persona es responsable, en su delegación (otro responde 404). La aprobación sigue en la web («Validar evidencias») y la app muestra el estado y la observación de la revisión.
+- **Ingreso a la app:** cinco intentos fallidos por cuenta y dirección bloquean 15 minutos (429); una cuenta que no existe y una clave equivocada responden igual; los clientes, las cuentas sin ficha de funcionario y quienes no pueden subir evidencias reciben 403 («Acceso a la app móvil rechazado» queda en la auditoría). Cada ingreso queda como «Inicio de sesión en la app móvil».
+- **App `movil/`** (Flutter, Android): ingreso con usuario y clave (el token se guarda en el almacenamiento cifrado del teléfono), lista de compromisos propios con los abiertos primero, detalle con su atención y sus evidencias, «Tomar foto de evidencia» y «Elegir de la galería», y botón Actualizar o gesto de deslizar para ver la revisión. Solo permite HTTP sin cifrar hacia el servidor de AWS y el equipo de desarrollo (`network_security_config.xml`).
+- **Límite de intentos también en el ingreso web** (`core/login_limit.py`, OWASP A07): la prueba de seguridad mostró que la web, a diferencia de la app, no limitaba las claves equivocadas. Ahora las dos usan la misma regla: cinco intentos fallidos seguidos con la misma cuenta desde la misma dirección bloquean el ingreso de esa cuenta 15 minutos, aunque después se escriba la clave correcta, y al llegar al límite queda «Ingreso bloqueado por intentos fallidos» en la auditoría de la cuenta. Un ingreso correcto reinicia el contador, otra cuenta no se ve afectada y la web y la app llevan contadores separados. El contador vive en la caché de Django (con un solo proceso de Daphne basta la caché local). Pruebas en `core/test_login_limite.py` (V55-03).
+- **Datos de revisión realistas** (`corregir_datos_revision`, paso nuevo `avance`): las metas de atenciones de 2026 pasan de objetivos de 1 a 12 atenciones a un objetivo trimestral de 15 a 24 por funcionario, y cada uno recibe las atenciones con evidencia aprobada que explican su avance; las metas del cargo (12 entregas de ayudas sociales por trimestre del Gestor Social) reciben también el avance de cada funcionario del cargo (contacto y teléfono, días hábiles sin ausencias, máximo siete por día, actividad en el tubo de cartas y PDF en disco validado por la jefatura de su delegación). Los trimestres pasados quedan mayormente en verde y el trimestre en curso mezcla verde, ámbar y rojo. La meta de `editor_a` del trimestre en curso queda en ámbar, a una evidencia aprobada del verde, para la demostración. En el servidor basta con `python manage.py corregir_datos_revision --aplicar` (no borra nada y se puede repetir).
+- Pruebas nuevas en `core/test_api_movil.py` (ingreso, token, compromisos y subida) con su resultado esperado en `core/qa/esperado_v55.py`; requisitos V55-01 (app y API) y V55-02 (datos realistas, en `ResetTests`) y V55-03 (límite de intentos en la web, `core/test_login_limite.py`).
+
+### Lo que se sabe y no cambia
+
+- La app se compila para Android; no se probó en iOS.
+- El servidor de la revisión usa HTTP: el token viaja sin cifrar en la red. Con HTTPS activo (`deploy/al2023/activar_https.sh`) basta con cambiar la dirección del servidor en la app.
+- La app no aprueba evidencias: esa decisión se toma en la web.
+
 ## Versión 54
 
 El trimestre es uno solo para todas las delegaciones y las tarjetas del Kanban se arrastran a otra columna para cambiarlas de estado. Hay una migración (`planning 0009`); no hay que correr `seed_roles`.
