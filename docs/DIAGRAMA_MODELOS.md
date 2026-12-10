@@ -311,7 +311,6 @@ erDiagram
         decimal compliment_value
         decimal complaint_value
         int compliment_limit
-        int delegation_id FK "opcional"
     }
     RoleProfile {
         int id PK
@@ -390,7 +389,6 @@ erDiagram
     Delegation |o--o{ Comment : "delegation"
     Delegation ||--o{ Commitment : "delegation"
     Delegation ||--o{ Officer : "delegation"
-    Delegation |o--o{ Period : "delegation"
     Delegation ||--o{ QuarterChangeRequest : "delegation"
     Delegation ||--o{ Territory : "delegation"
     Delegation ||--o{ TubeItem : "delegation"
@@ -461,7 +459,6 @@ La multiplicidad sale del tipo de campo, pero hay reglas que un diagrama no mues
 | `Comment.delegation` | `Delegation` | muchos → uno (opcional) | — |
 | `Commitment.delegation` | `Delegation` | muchos → uno (obligatoria) | — |
 | `Officer.delegation` | `Delegation` | muchos → uno (obligatoria) | Define el ámbito (organización A o B) que ve el funcionario y su cuenta. |
-| `Period.delegation` | `Delegation` | muchos → uno (opcional) | — |
 | `QuarterChangeRequest.delegation` | `Delegation` | muchos → uno (obligatoria) | — |
 | `Territory.delegation` | `Delegation` | muchos → uno (obligatoria) | El nombre del territorio es único dentro de cada delegación (restricción única nombre + delegación). |
 | `TubeItem.delegation` | `Delegation` | muchos → uno (obligatoria) | — |

@@ -1603,16 +1603,11 @@ class PeriodForm(CrudForm):
         limit = cleaned.get("compliment_limit")
         if limit is not None and limit < 1:
             self.add_error("compliment_limit", "El máximo de felicitaciones debe ser al menos 1.")
-        delegation = cleaned.get("delegation")
-        same_scope = Period.objects.filter(deleted_at__isnull=True, delegation=delegation)
+        same_scope = Period.objects.filter(deleted_at__isnull=True)
         if self.instance.pk:
             same_scope = same_scope.exclude(pk=self.instance.pk)
-        if cleaned.get("status") == Period.Status.ACTIVE:
-            if same_scope.filter(status=Period.Status.ACTIVE).exists():
-                where = f" de {delegation.name}" if delegation is not None else ""
-                self.add_error(
-                    "status", f"Ya hay un período vigente{where}. Ciérralo antes de dejar este como vigente."
-                )
+        # v54: varios trimestres pueden estar vigentes (abiertos para ingresar datos) a la vez; lo que no puede pasar es
+        # que se traslapen, porque en cada fecha tiene que regir un solo período para todas las delegaciones.
         if start and end and end >= start:
             clash = same_scope.filter(start_date__lte=end, end_date__gte=start).first()
             if clash is not None:
@@ -1621,8 +1616,8 @@ class PeriodForm(CrudForm):
 
 
 class QuarterAddForm(BootstrapFormMixin, forms.Form):
-    """Agregar un trimestre de una vez: se eligen año y trimestre, las fechas y los días se calculan solos y el
-    trimestre se crea en cada delegación elegida (por defecto, todas)."""
+    """Agregar un trimestre de una vez: se eligen año y trimestre y las fechas y los días se calculan solos.
+    v54: el trimestre es uno solo para todas las delegaciones."""
 
     QUARTERS = (
         (1, "1.er trimestre (enero a marzo)"),
@@ -1634,12 +1629,6 @@ class QuarterAddForm(BootstrapFormMixin, forms.Form):
 
     year = forms.IntegerField(label="Año", min_value=2000)
     quarter = forms.TypedChoiceField(label="Trimestre", choices=QUARTERS, coerce=int)
-    delegations = forms.ModelMultipleChoiceField(
-        label="Delegaciones",
-        queryset=None,
-        widget=DelegationsWidget,
-        help_text="El trimestre se crea en cada delegación marcada. Cada una puede ajustarlo después por su cuenta.",
-    )
     computable_days = forms.IntegerField(
         label="Días computables",
         required=False,
@@ -1666,10 +1655,8 @@ class QuarterAddForm(BootstrapFormMixin, forms.Form):
     )
     status = forms.ChoiceField(label="Estado", choices=Period.Status.choices, initial=Period.Status.PLANNED)
 
-    def __init__(self, *args, delegations, **kwargs):
+    def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["delegations"].queryset = delegations
-        self.fields["delegations"].initial = list(delegations.values_list("pk", flat=True))
         # v53: hasta 10 años hacia adelante (PERIOD_YEARS_AHEAD), no solo el año en curso y el siguiente.
         self.latest_year = entry_rules.latest_period_date().year
         self.fields["year"].max_value = self.latest_year
@@ -1679,8 +1666,6 @@ class QuarterAddForm(BootstrapFormMixin, forms.Form):
         self.fields["year"].help_text = f"Desde 2000 hasta {self.latest_year} ({settings.PERIOD_YEARS_AHEAD} años hacia adelante)."
         self.style_fields()
         self.fields["year"].widget.attrs["max"] = str(self.latest_year)
-        self.fields["delegations"].widget.attrs["class"] = "form-check-input"
-        self.fields["delegations"].widget.attrs["data-wide"] = "1"
 
     @classmethod
     def dates_of(cls, year, quarter):
@@ -1705,15 +1690,9 @@ class QuarterAddForm(BootstrapFormMixin, forms.Form):
         meta, amber = cleaned.get("collective_threshold"), cleaned.get("amber_threshold")
         if meta is not None and amber is not None and amber >= meta:
             self.add_error("amber_threshold", "El umbral ámbar debe ser menor que la meta de cumplimiento.")
-        problems = []
-        for delegation in cleaned.get("delegations") or []:
-            same = Period.objects.filter(deleted_at__isnull=True, delegation=delegation)
-            if same.filter(start_date__lte=end, end_date__gte=start).exists():
-                problems.append(f"{delegation.name} ya tiene un período que se traslapa con ese trimestre.")
-            elif cleaned.get("status") == Period.Status.ACTIVE and same.filter(status=Period.Status.ACTIVE).exists():
-                problems.append(f"{delegation.name} ya tiene un período vigente: ciérralo antes de dejar este como vigente.")
-        if problems:
-            raise ValidationError(problems)
+        same = Period.objects.filter(deleted_at__isnull=True)
+        if same.filter(start_date__lte=end, end_date__gte=start).exists():
+            raise ValidationError("Ya existe un período que se traslapa con ese trimestre.")
         return cleaned
 
 
@@ -1750,11 +1729,6 @@ class GoalForm(CrudForm):
             self.add_error("version", "La versión parte en 1.")
         item = cleaned.get("item")
         period = cleaned.get("period")
-        if officer and period and period.delegation_id and period.delegation_id != officer.delegation_id:
-            self.add_error(
-                "period",
-                f"Ese período es de {period.delegation.name} y el funcionario es de otra delegación.",
-            )
         if assigned and item and period:
             same = Goal.objects.filter(
                 deleted_at__isnull=True, item=item, period=period, officer=officer, position=position

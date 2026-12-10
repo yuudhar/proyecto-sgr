@@ -177,6 +177,10 @@ class ActivityCrud(Crud):
             ("Puntaje", lambda a: dict(SCORING).get(scoring_state(a), "")),
         ),
         tones={"registered": "neutral", "in_progress": "warn", "closed": "ok"},
+        # v54: el estado de la atención se cambia desde el tablero (arrastrando la tarjeta o con su botón).
+        movable=True,
+        moves=lambda a: [(value, label) for value, label in Activity.Status.choices if value != a.status],
+        move_labels={"registered": "A Registrada", "in_progress": "A En proceso", "closed": "Cerrar"},
         empty="Sin atenciones",
     )
     canvas_default = False
@@ -276,6 +280,12 @@ class ActivityCrud(Crud):
             who = f" para {obj.contact_name}" if obj.contact_name else ""
             return f"Atención registrada{who}. Identificador: {self.code_of(obj)}."
         return super().say(kind, obj)
+
+    def after_move(self, request, obj, previous):
+        # Igual que al guardar el formulario: si la atención se cierra, su actividad del tubo queda «Realizado».
+        item = tube.follow_activity(obj)
+        if item is not None:
+            log_event(request.user, "Registro modificado", item, previous=f"Estado: {item.previous_label}", new="Estado: Realizado")
 
     def after_save(self, request, obj, form, creating):
         # Una atención que requiere visita (algo físico) crea su compromiso en Compromisos; la que solo ingresa al
@@ -630,7 +640,7 @@ class TubeItemCrud(Crud):
         delegation = default_delegation(request)
         if delegation is not None:
             initial["delegation"] = delegation.pk
-        initial["due_date"] = tube.default_due_date(initial["entered_date"], delegation)
+        initial["due_date"] = tube.default_due_date(initial["entered_date"])
         return initial
 
     def extra_detail(self, obj):
@@ -690,6 +700,16 @@ class QuarterChangeRequestCrud(Crud):
         ),
         tones={"pending": "warn", "approved": "ok", "rejected": "bad"},
         kpis=trimestre_kpis,
+        # v54: una solicitud pendiente se arrastra a Aprobada o Rechazada; como resolverla pide datos (el motivo de un
+        # rechazo), al soltarla se abre el formulario de resolución con esa decisión ya elegida.
+        movable=True,
+        moves=lambda r: (
+            [(QuarterChangeRequest.Status.APPROVED.value, "Aprobada"), (QuarterChangeRequest.Status.REJECTED.value, "Rechazada")]
+            if r.is_pending
+            else []
+        ),
+        move_labels={"approved": "Aprobar", "rejected": "Rechazar"},
+        form_moves=("approved", "rejected"),
         empty="Sin solicitudes",
     )
     delegation_lookup = "delegation"
@@ -912,7 +932,6 @@ class PeriodCrud(Crud):
     description = "Ventanas de medición con sus umbrales de semáforo."
     list_display = (
         Col("__str__", "Período", link=True, sort="start_date"),
-        "delegation",
         "status",
         "computable_days",
         Col("collective_threshold", "Umbral colectivo", kind="percent"),
@@ -923,7 +942,6 @@ class PeriodCrud(Crud):
         group_by="status",
         title=lambda p: f"{ui.fmt_date(p.start_date)} al {ui.fmt_date(p.end_date)}",
         lines=(
-            ("Delegación", lambda p: p.delegation.name if p.delegation_id else "General (todas)"),
             ("Días computables", lambda p: str(p.computable_days)),
             ("Meta de cumplimiento", lambda p: f"{p.collective_threshold:g} %".replace(".", ",")),
         ),
@@ -931,8 +949,7 @@ class PeriodCrud(Crud):
         empty="Sin períodos",
     )
     canvas_default = False
-    list_filters = ("delegation", "status")
-    select_related = ("delegation",)
+    list_filters = ("status",)
     rules = {"parameters_version": "version"}
     bounds = {
         "computable_days": {"min": "1"},
@@ -945,7 +962,6 @@ class PeriodCrud(Crud):
     }
     form_base = PeriodForm
     form_fields = (
-        "delegation",
         "start_date",
         "end_date",
         "computable_days",
@@ -964,14 +980,6 @@ class PeriodCrud(Crud):
         if request.user.has_perm("planning.add_period"):
             return [("Agregar trimestre", reverse("core:quarter_add"), "bi-calendar-plus")]
         return []
-
-    def get_queryset(self, request, include_archived=False):
-        # v51: cada delegación ve sus trimestres y los generales (los que rigen para todas).
-        queryset = super().get_queryset(request, include_archived)
-        delegation = active_delegation(request)
-        if delegation is not None:
-            queryset = queryset.filter(Q(delegation=delegation) | Q(delegation__isnull=True))
-        return queryset
 
 
 @registry.register
@@ -1400,9 +1408,9 @@ class OfficerCrud(Crud):
         context = {"duties": duties_of(obj.position)}
         if not request.user.has_perm("planning.view_indicator"):
             return context
-        periods = list(period_scope.visible(obj.delegation).order_by("-start_date", "delegation__name"))
+        periods = list(period_scope.active().order_by("-start_date"))
         chosen = request.GET.get("periodo", "")
-        period = next((each for each in periods if str(each.pk) == chosen), None) or current_period(obj.delegation)
+        period = next((each for each in periods if str(each.pk) == chosen), None) or current_period()
         if period is None:
             return context
         goals = list(Goal.objects.filter(deleted_at__isnull=True, period=period).select_related("item"))

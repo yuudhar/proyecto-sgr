@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import Decimal
 
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -227,8 +228,14 @@ class PlanningFormRuleTests(PortalTestCase):
         self.assertEqual(response.status_code, 302)
         self.assertTrue(Period.objects.filter(start_date="2027-01-01").exists())
 
-    def test_only_one_period_can_be_current(self):
-        self.assertPeriodRejected("status", status="active")
+    def test_open_periods_cannot_overlap(self):
+        # v54: pueden estar vigentes varios períodos a la vez, pero no traslaparse (en cada fecha rige uno solo).
+        self.assertPeriodRejected(
+            "start_date",
+            status="active",
+            start_date=(self.period.start_date + timedelta(days=1)).isoformat(),
+            end_date=self.period.end_date.isoformat(),
+        )
         url = reverse("core:periodos_update", args=[self.period.pk])
         data = self.period_data(
             start_date=self.period.start_date.isoformat(),
@@ -237,9 +244,9 @@ class PlanningFormRuleTests(PortalTestCase):
             status="active",
         )
         self.assertEqual(self.client.post(url, data).status_code, 302)
-        Period.objects.filter(pk=self.period.pk).update(deleted_at=self.period.created_at)
         response = self.client.post(reverse("core:periodos_create"), self.period_data(status="active"))
         self.assertEqual(response.status_code, 302)
+        self.assertEqual(Period.objects.get(start_date="2027-01-01").status, "active")
 
     def goal_data(self, **changes):
         data = {

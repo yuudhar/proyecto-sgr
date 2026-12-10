@@ -17,6 +17,24 @@ Nombres que cambiaron en la v27 (los textos antiguos los mencionan con el nombre
 | `core/qa/esperado_vNN.py` | `core/qa/esperado_<tema>.py` (mismo tema que su archivo de pruebas) |
 | `sql/*.sql` (todos) | `sql/sgr_django.sql` (estructura vigente) |
 
+## Versión 54
+
+El trimestre es uno solo para todas las delegaciones y las tarjetas del Kanban se arrastran a otra columna para cambiarlas de estado. Hay una migración (`planning 0009`); no hay que correr `seed_roles`.
+
+### Qué cambia
+
+- **Un trimestre para todas las delegaciones:** el período ya no tiene delegación (`planning 0009` quita la columna). Antes de quitarla, la migración une los trimestres que quedaron repetidos (uno por delegación, con las mismas fechas): queda uno, sus metas, ajustes y felicitaciones y reclamos pasan a ese y, si alguna copia estaba vigente, el que queda también. «Agregar trimestre» ya no pide delegaciones y crea un solo período («rige para todas las delegaciones»); el listado y el formulario de Períodos no tienen la columna ni el filtro de delegación, y la barra superior muestra el mismo trimestre a todos. El plazo del Tubo de cartas, el cambio de trimestre, las felicitaciones y reclamos y los resultados usan ese mismo período.
+- **Varios trimestres vigentes a la vez:** como los períodos no se traslapan, en cada fecha rige uno solo; ya no se exige que haya un único período vigente. Así los trimestres abiertos del año (por ejemplo, el de enero, al que apuntan cambios de trimestre pendientes) conviven con el actual y el trimestre actual se puede editar. El período actual del sistema es el que contiene la fecha de hoy.
+- **Arrastrar y soltar en el Kanban** (`core/static/core/js/kanban-dnd.js`): en Agenda colectiva, Compromisos, Tubo de cartas, Eventos de organizaciones, Atención y Cambios de trimestre la tarjeta se arrastra a otra columna. Mientras se arrastra se iluminan solo las columnas a las que puede pasar; al soltarla se envía lo mismo que su botón, así que el servidor revisa la transición, el permiso y la delegación, y queda el historial y la auditoría. Los botones siguen en la tarjeta para el teclado y las pantallas táctiles. Quien solo puede ver no tiene tarjetas arrastrables ni el aviso.
+- **Atención** se mueve de estado desde el tablero (Registrada, En proceso, Cerrada); al cerrarla, su actividad del Tubo de cartas pasa a «Realizado», igual que desde el formulario.
+- **Cambios de trimestre:** una solicitud pendiente se arrastra a Aprobada o Rechazada y se abre su formulario de resolución con esa decisión elegida (la respuesta es obligatoria al rechazar). Aprobar o rechazar sin el formulario se rechaza.
+- Pruebas nuevas en `core/test_trimestre_unico.py` (reemplaza `core/test_trimestre_por_delegacion.py`) y `core/test_kanban_arrastrar.py`, con su resultado esperado en `core/qa/esperado_v54.py` y requisitos V54-01 y V54-02 (V54-01 reemplaza a V51-02). `sql/sgr_django.sql`, `docs/DIAGRAMA_MODELOS.md` y `DOCUMENTACION_CODIGO.md` quedan al día. El ensayo de la revisión describe los Pull Requests como se usan (descripción de qué cambia y cómo se probó).
+
+### Lo que se sabe y no cambia
+
+- En pantallas táctiles el navegador no arrastra: se usan los botones de la tarjeta.
+- Un trimestre que una delegación tenía con fechas propias, distintas de las de otra, queda como trimestre general.
+
 ## Versión 53
 
 Trimestre en la barra, «Felicitaciones y reclamos», vista Kanban en todas las pantallas con estado, directivas vinculadas a beneficiarios y trimestres hasta 10 años hacia adelante. Hay dos migraciones (`organization 0010` y `planning 0008`); no hay que correr `seed_roles`.

@@ -50,7 +50,7 @@ class TubeRulesTests(TubeBase):
         item = tube.create_for_activity(activity)
         self.assertEqual(item.status, TubeItem.Status.SUBMITTED)
         self.assertEqual(item.entered_date, activity.date)
-        period = periods.containing(activity.date, activity.delegation)
+        period = periods.containing(activity.date)
         expected = period.end_date if period else activity.date + timedelta(days=tube.DEFAULT_DAYS)
         self.assertEqual(item.due_date, expected)
         self.assertEqual(item.delegation_id, activity.delegation_id)
@@ -253,7 +253,7 @@ class TubeCreateTests(TubeBase):
         self.login_as("matias.cavieres")
         form = self.client.get(reverse("core:tubo_de_cartas_create")).context["form"]
         self.assertEqual(form.initial["entered_date"], portal_today())
-        period = periods.containing(portal_today(), self.north)
+        period = periods.containing(portal_today())
         expected = period.end_date if period else portal_today() + timedelta(days=tube.DEFAULT_DAYS)
         self.assertEqual(form.initial["due_date"], expected)
 
@@ -402,24 +402,26 @@ class TubeCoherenceTests(TubeBase):
 class TubeDefaultTermTests(TubeBase):
     """El plazo por defecto es el último día del trimestre de la atención."""
 
-    def quarter(self, start, end, delegation=None):
-        return Period.objects.create(
-            start_date=start, end_date=end, computable_days=60, status=Period.Status.ACTIVE, delegation=delegation
-        )
+    def quarter(self, start, end):
+        return Period.objects.create(start_date=start, end_date=end, computable_days=60, status=Period.Status.ACTIVE)
 
     def test_the_default_term_is_the_last_day_of_the_quarter(self):
         self.quarter(date(2033, 1, 1), date(2033, 3, 31))
-        self.assertEqual(tube.default_due_date(date(2033, 1, 10), self.north), date(2033, 3, 31))
-        self.assertEqual(tube.default_due_date(date(2033, 3, 31), self.north), date(2033, 3, 31))
+        self.assertEqual(tube.default_due_date(date(2033, 1, 10)), date(2033, 3, 31))
+        self.assertEqual(tube.default_due_date(date(2033, 3, 31)), date(2033, 3, 31))
 
-    def test_the_quarter_of_the_delegation_wins_over_the_general_one(self):
+    def test_the_term_is_the_same_for_every_delegation(self):
+        # v54: el trimestre es uno solo; una atención de Norte y una de Sur del mismo día vencen el mismo día.
         self.quarter(date(2033, 1, 1), date(2033, 3, 31))
-        self.quarter(date(2033, 1, 1), date(2033, 2, 28), self.north)
-        self.assertEqual(tube.default_due_date(date(2033, 1, 10), self.north), date(2033, 2, 28))
-        self.assertEqual(tube.default_due_date(date(2033, 1, 10), self.south), date(2033, 3, 31))
+        for delegation in (self.north, self.south):
+            activity = Activity.objects.filter(
+                deleted_at__isnull=True, commitment__isnull=True, delegation=delegation
+            ).first()
+            activity.date = date(2033, 1, 10)
+            self.assertEqual(tube.due_date_for(activity), date(2033, 3, 31))
 
     def test_without_a_quarter_the_term_falls_back_to_fifteen_days(self):
-        self.assertEqual(tube.default_due_date(date(2040, 5, 1), self.north), date(2040, 5, 16))
+        self.assertEqual(tube.default_due_date(date(2040, 5, 1)), date(2040, 5, 16))
 
     def test_an_attention_late_in_the_quarter_is_due_at_its_end(self):
         self.quarter(date(2033, 10, 1), date(2033, 12, 31))

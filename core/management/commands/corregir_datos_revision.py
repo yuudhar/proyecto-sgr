@@ -852,7 +852,7 @@ class Command(BaseCommand):
         Los pasos anteriores cambian el estado de las atenciones, les crean o enlazan compromisos y pasan los períodos
         anuales a trimestres: la actividad del tubo toma el estado que corresponde a su atención (cerrada = Realizado,
         en proceso = Pendiente, registrada = Ingresado; «Vencido» lo recalcula el sistema) y la fecha comprometida del
-        compromiso enlazado o el fin del trimestre de su delegación. Solo toca las que salen de atenciones de revisión.
+        compromiso enlazado o el fin del trimestre de su fecha. Solo toca las que salen de atenciones de revisión.
         """
         for item in TubeItem._base_manager.filter(deleted_at__isnull=True, activity__isnull=False).select_related(
             "activity__commitment", "activity__delegation"

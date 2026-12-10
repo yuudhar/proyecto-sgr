@@ -17,11 +17,11 @@ from .models import Adjustment, Feedback, Period
 HR_ALERT_PERIODS = 3  # más de dos períodos seguidos con reclamos
 
 
-def period_for(day, delegation=None):
-    """El período (no archivado) que incluye esa fecha para esa delegación, o None."""
+def period_for(day):
+    """El período (no archivado) que incluye esa fecha, o None."""
     from . import periods
 
-    return periods.containing(day, delegation)
+    return periods.containing(day)
 
 
 def value_of(feedback, period=None):

@@ -1,7 +1,7 @@
 """Tubo de cartas (v51): alta desde una atención y paso automático a «Vencido».
 
 Cada atención que se registra deja una actividad en «Ingresado» con una fecha comprometida por defecto: el último día
-del trimestre de la atención (el de su delegación o, si no tiene, el general). Una actividad que sigue «Ingresado» o «Pendiente» cuando pasa su fecha
+del trimestre de la atención (desde la v54, el mismo para todas las delegaciones). Una actividad que sigue «Ingresado» o «Pendiente» cuando pasa su fecha
 comprometida queda «Vencido»; si después se mueve la fecha hacia adelante, vuelve a «Pendiente».
 """
 from datetime import timedelta
@@ -16,9 +16,9 @@ from .models import TubeItem
 DEFAULT_DAYS = 15  # solo si no hay un trimestre definido para esa fecha
 
 
-def default_due_date(day, delegation=None):
-    """El último día del trimestre que contiene la fecha para esa delegación; sin trimestre, `DEFAULT_DAYS` días después."""
-    period = periods.containing(day, delegation)
+def default_due_date(day):
+    """El último día del trimestre que contiene la fecha; sin trimestre, `DEFAULT_DAYS` días después."""
+    period = periods.containing(day)
     if period is not None:
         return period.end_date
     return day + timedelta(days=DEFAULT_DAYS)
@@ -54,7 +54,7 @@ def due_date_for(activity):
     commitment = getattr(activity, "commitment", None)
     if commitment is not None and commitment.due_date >= activity.date:
         return commitment.due_date
-    return default_due_date(activity.date, activity.delegation)
+    return default_due_date(activity.date)
 
 
 def create_for_activity(activity):
