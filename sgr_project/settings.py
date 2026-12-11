@@ -94,6 +94,9 @@ if DB_ENGINE in ("mysql", "mariadb"):
             'HOST': os.environ.get("DB_HOST", "localhost"),
             'PORT': os.environ.get("DB_PORT", "3306"),
             'OPTIONS': {'charset': 'utf8mb4'},
+            # La base temporal de las pruebas con el mismo juego de caracteres que la real; si no, MariaDB usa el
+            # suyo por omisión (latin1 en Amazon Linux) y los textos con tildes o ñ fallan solo en las pruebas.
+            'TEST': {'CHARSET': 'utf8mb4', 'COLLATION': 'utf8mb4_unicode_ci'},
         }
     }
 else:
@@ -243,6 +246,9 @@ if _env_bool("HTTPS"):
     SECURE_HSTS_PRELOAD = False
 
 DATABASES['default']['CONN_MAX_AGE'] = _env_int("DB_CONN_MAX_AGE", 0)
+
+# Pruebas automáticas: ver core/ejecutor_pruebas.py (Channels no debe cerrar la conexión de la prueba en MariaDB).
+TEST_RUNNER = "core.ejecutor_pruebas.SgrTestRunner"
 
 # App móvil (v55): horas que dura el token de la API antes de pedir iniciar sesión de nuevo.
 API_TOKEN_HOURS = _env_int("SGR_API_TOKEN_HOURS", 12)

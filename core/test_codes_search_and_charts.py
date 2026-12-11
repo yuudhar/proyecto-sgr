@@ -1,5 +1,6 @@
 """Versión 28: códigos automáticos, selector con buscador, gráficos y respaldo del tiempo real."""
 import importlib.util
+import json
 import shutil
 import subprocess
 import unittest
@@ -141,17 +142,18 @@ class SearchableSelectTests(PortalTestCase):
     def test_the_search_ignores_accents_case_and_word_order(self):
         path = settings.BASE_DIR / "core/static/core/js/searchable-select.js"
         script = (
-            f"import {{ matchesAll }} from {path.as_uri()!r};"
+            # El archivo es un módulo ES con extensión .js: Node 20 lo reconoce solo, Node 18 (el de Amazon Linux 2023)
+            # lo lee como CommonJS. Se carga su contenido como módulo para que funcione con los dos.
+            "const fuente = require('fs').readFileSync(" + json.dumps(str(path)) + ", 'utf8');"
+            "import('data:text/javascript;charset=utf-8,' + encodeURIComponent(fuente)).then(({ matchesAll }) => {"
             "const checks = ["
             "matchesAll('Actividad 08/10/2026 · Luis Herrera · Visita domiciliaria', 'HERRERA visita'),"
             "matchesAll('María Pérez', 'maria perez'),"
             "matchesAll('María Pérez', 'perez luis'),"
             "matchesAll('Cualquier cosa', '')];"
-            "console.log(JSON.stringify(checks));"
+            "console.log(JSON.stringify(checks));});"
         )
-        done = subprocess.run(
-            ["node", "--input-type=module", "-e", script], capture_output=True, text=True, timeout=30, check=False
-        )
+        done = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30, check=False)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(done.stdout.strip(), "[true,true,false,true]")
 

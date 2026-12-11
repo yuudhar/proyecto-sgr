@@ -87,9 +87,10 @@ class SidebarTests(PortalTestCase):
         self.assertContains(response, "--scope-fg: #000000")
 
     def test_a_stored_color_that_is_not_a_color_never_reaches_the_page(self):
-        Delegation.objects.filter(pk=self.north.pk).update(color="red;}</style><b>x")
+        # Siete caracteres, el largo de la columna: MariaDB no guarda un texto más largo (SQLite sí).
+        Delegation.objects.filter(pk=self.north.pk).update(color="red;}<b")
         response = self.page("matias.cavieres")
-        self.assertNotContains(response, "</style><b>x")
+        self.assertNotContains(response, "red;}<b")
         self.assertContains(response, f"--scope-bg: {DEFAULT_COLOR}")
 
     def test_atencion_comes_first_and_the_menu_follows_the_permissions(self):

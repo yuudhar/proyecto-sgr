@@ -24,6 +24,7 @@ ESPERADO = {
         "the_apache_files_proxy_to_gunicorn_and_leave_phpmyadmin_and_the_certificate_check_out": "La configuración de Apache pasa el tráfico a gunicorn y deja fuera del proxy a phpMyAdmin, los estáticos y la verificación del certificado.",
         "the_al2023_scripts_use_dnf_check_the_mariadb_version_and_ask_for_certbot_5_4": "Los scripts usan dnf, rechazan MariaDB 10.5 y piden certbot 5.4 o más para el certificado de la IP.",
         "the_al2023_shell_scripts_have_valid_syntax": "Los scripts de Amazon Linux 2023 tienen sintaxis válida de bash.",
+        "the_deploy_loads_the_mariadb_time_zones": "Instalar y actualizar cargan en MariaDB las tablas de zonas horarias (deploy/zonas_horarias.sh, v59) y comprueban que la conversión a America/Santiago funcione; el script tiene sintaxis válida.",
         "secrets_stay_out_of_git": "El .gitignore deja fuera .env, la base local, los estáticos y el archivo COMMIT.",
         "the_version_file_names_the_delivery": "El archivo VERSION nombra la versión de la entrega.",
     },

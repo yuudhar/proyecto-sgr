@@ -721,7 +721,8 @@ class ImportCommandTests(ImportBase):
         existing = Territory.objects.create(name="Norte", delegation=self.south)
         self.run_import(self.file(ROWS))
         self.assertEqual(CommunityOrganization.objects.get(registry_number=101).territory, existing)
-        self.assertFalse(Territory.objects.filter(name="NORTE").exists())
+        # Sin buscar «NORTE» a secas: MariaDB busca sin distinguir mayúsculas y encontraría el «Norte» que ya existía.
+        self.assertFalse(Territory.objects.filter(name__iexact="norte").exclude(pk=existing.pk).exists())
 
     def test_a_territory_without_delegation_keeps_only_its_text(self):
         rows = [["JUNTA LEJANA", None, "PAMPA", 12, None, 201, None, None]]

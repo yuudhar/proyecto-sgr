@@ -20,7 +20,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.sessions.models import Session
 from django.db import transaction
-from django.db.models import Max, Q
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
 from core.audit import log_event
@@ -54,14 +54,18 @@ def corte(anios, hoy=None):
 def beneficiarios_inactivos(anios, hoy=None):
     """Beneficiarios vigentes cuya última atención (vigente o archivada) es anterior al corte, o que nunca tuvieron una
     y se crearon antes del corte, y que no son directivos vigentes de ninguna organización."""
+    from operations.models import Activity
     from organization.models import Beneficiary, OrganizationLeader
 
     limite = corte(anios, hoy)
     directivos = OrganizationLeader.objects.filter(deleted_at__isnull=True, beneficiary__isnull=False)
+    # Con subconsultas y no con un máximo agrupado más el filtro por fecha de creación: MariaDB rechaza esa mezcla
+    # («Unknown column ... created_at in 'HAVING'»), aunque SQLite la acepta.
+    atenciones = Activity.objects.filter(beneficiary=OuterRef("pk"))
     return (
         Beneficiary.objects.filter(deleted_at__isnull=True)
-        .annotate(ultima=Max("activities__date"))
-        .filter(Q(ultima__lt=limite) | Q(ultima__isnull=True, created_at__date__lt=limite))
+        .filter(~Exists(atenciones.filter(date__gte=limite)))
+        .filter(Exists(atenciones) | Q(created_at__date__lt=limite))
         .exclude(pk__in=directivos.values("beneficiary_id"))
         .order_by("pk")
     )

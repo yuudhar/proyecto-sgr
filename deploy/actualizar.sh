@@ -29,6 +29,7 @@ else
   sudo install -m 644 "$APP_DIR/deploy/sgr.service" /etc/systemd/system/sgr.service && sudo systemctl daemon-reload
 fi
 
+sudo bash "$APP_DIR/deploy/zonas_horarias.sh" || echo "Aviso: revisa las zonas horarias de MariaDB: sudo bash $APP_DIR/deploy/zonas_horarias.sh" >&2
 sudo systemctl restart sgr
 
 # Respaldo diario de la base y de los archivos (instala el temporizador y hace un primer respaldo; se puede repetir).

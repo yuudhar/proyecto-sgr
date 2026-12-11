@@ -390,7 +390,7 @@ Grupo de seguridad: puerto 22 solo desde tu IP; 80 y 443 abiertos; el 3306 no se
    git clone -b <rama> --single-branch https://github.com/yuudhar/proyecto-sgr.git && cd proyecto-sgr
    sudo bash deploy/al2023/instalar_al2023.sh https://github.com/yuudhar/proyecto-sgr.git <rama> <ip-o-dominio>
    ```
-4. **Migrar y arrancar:** `cd /opt/sgr/app && sudo bash deploy/actualizar.sh <rama>`. Hace `check --deploy`, `migrate`, `collectstatic` y reinicia el servicio.
+4. **Migrar y arrancar:** `cd /opt/sgr/app && sudo bash deploy/actualizar.sh <rama>`. Hace `check --deploy`, `migrate`, `collectstatic`, carga las zonas horarias de MariaDB si faltan (`deploy/zonas_horarias.sh`, v59: sin ellas los informes muestran 0 evidencias) y reinicia el servicio.
 5. **Roles, datos y cuentas:** `actualizar.sh` **no ejecuta** `seed_roles` ni `seed_management_types` ni carga datos. Para la revisión se corre `cargar_datos_revision` (ejecuta los dos primeros por su cuenta; ver [Datos y cuentas para la revisión en AWS](#datos-y-cuentas-para-la-revisión-en-aws)); si solo se quiere la base mínima, `seed_roles`, `seed_management_types` y `createsuperuser` (como root, con las variables de `/etc/sgr/sgr.env` cargadas).
 6. **HTTPS:** `sudo bash deploy/al2023/https_certificado.sh <ip-o-dominio> <correo>`. Con `--prueba` ensaya contra el entorno de pruebas de Let's Encrypt sin tocar el sitio. Deja `HTTPS=True`, redirige el 80 al 443 y crea el temporizador de renovación.
 7. **Comprobar:** `curl https://<ip-o-dominio>/salud/` (responde con la versión desplegada) y `systemctl list-timers sgr-certbot.timer`.

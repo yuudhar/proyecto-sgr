@@ -23,9 +23,13 @@ class EmailOrUsernameBackend(ModelBackend):
         if not text:
             return None
         try:
-            return UserModel._default_manager.get_by_natural_key(text)
+            user = UserModel._default_manager.get_by_natural_key(text)
         except UserModel.DoesNotExist:
-            pass
+            user = None
+        # MariaDB compara sin distinguir mayúsculas (utf8mb4_unicode_ci): «Editor_A» encontraría a «editor_a».
+        # El usuario debe ser idéntico, igual que en SQLite; el correo sí ignora mayúsculas (abajo).
+        if user is not None and getattr(user, UserModel.USERNAME_FIELD) == text:
+            return user
         if "@" not in text:
             return None
         matches = list(UserModel._default_manager.filter(email__iexact=text)[:2])
