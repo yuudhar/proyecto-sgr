@@ -183,6 +183,22 @@ class ConfigurationFilesTests(SimpleTestCase):
         self.assertIn("--ip-address", https)
         self.assertIn("--preferred-profile shortlived", https)
 
+    def test_the_deploy_loads_the_mariadb_time_zones(self):
+        """v59: sin las tablas de zonas horarias, MariaDB devuelve NULL en CONVERT_TZ y los filtros por día no
+        encuentran nada (el informe mostraba 0 evidencias aprobadas). Instalar y actualizar las cargan."""
+        import shutil
+        import subprocess
+
+        zonas = (self.base / "deploy" / "zonas_horarias.sh").read_text(encoding="utf-8")
+        self.assertIn("mariadb-tzinfo-to-sql /usr/share/zoneinfo", zonas)
+        self.assertIn("CONVERT_TZ", zonas)
+        self.assertIn("America/Santiago", zonas)
+        self.assertIn('deploy/zonas_horarias.sh"', (self.base / "deploy" / "actualizar.sh").read_text(encoding="utf-8"))
+        self.assertIn('deploy/zonas_horarias.sh"', (self.base / "deploy" / "al2023" / "instalar_al2023.sh").read_text(encoding="utf-8"))
+        if shutil.which("bash"):
+            resultado = subprocess.run(["bash", "-n", str(self.base / "deploy" / "zonas_horarias.sh")], capture_output=True, text=True)
+            self.assertEqual(resultado.returncode, 0, resultado.stderr)
+
     def test_the_al2023_shell_scripts_have_valid_syntax(self):
         import shutil
         import subprocess

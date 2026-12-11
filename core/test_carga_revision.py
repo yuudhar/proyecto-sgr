@@ -17,7 +17,7 @@ from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.test import Client, TestCase, override_settings
+from django.test import Client, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from openpyxl import load_workbook
 
@@ -76,13 +76,23 @@ def filas_exportadas(respuesta):
 
 # v56: estas pruebas cargan, cuentan y borran archivos de MEDIA_ROOT. Cada proceso usa su propia carpeta temporal,
 # para no chocar con las pruebas que suben archivos en paralelo ni tocar la carpeta media/ del proyecto.
-MEDIA_PROPIA = override_settings(MEDIA_ROOT=tempfile.mkdtemp(prefix="sgr-media-revision-"))
-atexit.register(shutil.rmtree, MEDIA_PROPIA.options["MEDIA_ROOT"], ignore_errors=True)
+# Cada clase guarda los archivos subidos en su propia carpeta temporal: con --parallel otra clase, en otro proceso,
+# sube archivos (o --reiniciar los borra) mientras esta los cuenta.
+MEDIA_REINICIO = override_settings(MEDIA_ROOT=tempfile.mkdtemp(prefix="sgr-media-reinicio-"))
+atexit.register(shutil.rmtree, MEDIA_REINICIO.options["MEDIA_ROOT"], ignore_errors=True)
 
 
-@MEDIA_PROPIA
 class RevisionTestCase(TestCase):
     """Base de datos vacía + una ejecución del comando (la misma que se hace en AWS)."""
+
+    @classmethod
+    def setUpClass(cls):
+        carpeta = tempfile.mkdtemp(prefix="sgr-media-revision-")
+        media = override_settings(MEDIA_ROOT=carpeta)
+        media.enable()
+        cls.addClassCleanup(shutil.rmtree, carpeta, True)
+        cls.addClassCleanup(media.disable)
+        super().setUpClass()
 
     @classmethod
     def setUpTestData(cls):
@@ -751,9 +761,14 @@ class TeamAccountsTests(RevisionTestCase):
         self.assertEqual(Officer.objects.filter(name__in=["Matías Cavieres", "Matías Quiroz"]).count(), 2)
 
 
-@MEDIA_PROPIA
-class ResetTests(TestCase):
-    """--reiniciar borra toda la base y la vuelve a cargar (con la corrección de datos al final)."""
+@MEDIA_REINICIO
+class ResetTests(TransactionTestCase):
+    """--reiniciar borra toda la base y la vuelve a cargar (con la corrección de datos al final).
+
+    TransactionTestCase y no TestCase: --reiniciar usa «flush», que en MariaDB vacía las tablas con TRUNCATE y eso
+    confirma la transacción en el acto (en SQLite no). Con TestCase lo borrado no se podía deshacer y las pruebas
+    siguientes encontraban la base cambiada. Django corre estas pruebas al final y deja la base limpia después.
+    """
 
     def test_outside_a_terminal_it_asks_for_sin_confirmar_and_deletes_nothing(self):
         User.objects.create_user("basura", "b@x.cl", "Xx-123456!")

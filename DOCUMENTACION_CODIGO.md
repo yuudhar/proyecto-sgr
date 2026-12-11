@@ -126,7 +126,8 @@ Configuración del proyecto. Lee las variables de entorno (archivo `.env` en des
 | `TEMPLATES` | Motor de plantillas: carpeta `templates/` más las de cada app, con el procesador de contexto `core.context_processors.portal`. |
 | `WSGI_APPLICATION` | Punto de entrada WSGI que usa gunicorn. |
 | `DB_ENGINE` | Motor de base de datos (`DB_ENGINE`): `sqlite` por defecto o `mysql`/`mariadb`. |
-| `DATABASES` | Conexión a la base de datos. Con MySQL/MariaDB usa `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST` y `DB_PORT`, con juego de caracteres utf8mb4; con SQLite usa el archivo `DB_NAME`. `DB_CONN_MAX_AGE` fija cuánto se mantiene abierta la conexión. |
+| `DATABASES` | Conexión a la base de datos. Con MySQL/MariaDB usa `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST` y `DB_PORT`, con juego de caracteres utf8mb4; con SQLite usa el archivo `DB_NAME`. `DB_CONN_MAX_AGE` fija cuánto se mantiene abierta la conexión. La base temporal de las pruebas también se crea en utf8mb4 (`TEST`), para que no tome el latin1 que trae MariaDB por omisión. |
+| `TEST_RUNNER` | Ejecutor de las pruebas automáticas (`core.ejecutor_pruebas.SgrTestRunner`, v59). |
 | `AUTH_PASSWORD_VALIDATORS` | Validadores de contraseña: parecido a los datos personales, largo mínimo, contraseñas comunes, solo números y la política propia `PasswordPolicyValidator`. |
 | `LANGUAGE_CODE` | Idioma general de Django. |
 | `TIME_ZONE` | Zona horaria general de Django (UTC). |
@@ -220,6 +221,10 @@ Configuración de la aplicación `core`.
 ##### `CoreConfig` — hereda de `AppConfig`
 
 Configuración de la aplicación `core`.
+
+#### `core/ejecutor_pruebas.py` (v59)
+
+Ejecutor de las pruebas automáticas (`TEST_RUNNER`). Mientras corren las pruebas, Channels no cierra la conexión a la base al terminar las consultas del WebSocket: con MariaDB esa conexión guarda la transacción de cada prueba y, si se cerraba, las pruebas siguientes fallaban en cadena. Fuera de las pruebas no cambia nada.
 
 #### `core/models.py`
 
@@ -363,7 +368,7 @@ Lo llama `uploads.check_upload` al final, después de revisar extensión, tamañ
 #### `core/conservacion.py` y `conservar_datos` (RNF-009, v56)
 
 - **`revisar(aplicar, user)`**: devuelve una línea por tipo de dato (cantidad, plazo y acción). Con `aplicar=True` borra las sesiones vencidas y archiva a los beneficiarios de `beneficiarios_inactivos`, con una fila de auditoría por cada uno (`core.audit.log_event`, evento «Registro archivado»).
-- **`beneficiarios_inactivos(anios)`**: beneficiarios vigentes cuya última atención (vigente o archivada) es anterior al corte, o que nunca tuvieron una y se crearon antes, y que no son directivos vigentes (`OrganizationLeader`).
+- **`beneficiarios_inactivos(anios)`**: beneficiarios vigentes cuya última atención (vigente o archivada) es anterior al corte, o que nunca tuvieron una y se crearon antes, y que no son directivos vigentes (`OrganizationLeader`). Desde la v59 se arma con subconsultas (`Exists`), porque MariaDB rechazaba la versión con `Max` y filtro por fecha de creación.
 - No toca atenciones, evidencias, validaciones ni auditoría: los indicadores de períodos cerrados no cambian. La política está en `docs/CONSERVACION_DATOS.md`.
 
 #### `core/api.py`: `news` (novedades de la app, v56)
@@ -1866,7 +1871,7 @@ Reglas para no abrir huecos:
 Forma de autenticar que acepta el usuario o el correo. Ver detalle abajo.
 
 - **`authenticate(request, username, password, **kwargs)`**: Busca al usuario por nombre de usuario o por correo y comprueba la contraseña y que la cuenta esté activa. Si no existe, hace igual el cálculo del hash para que el tiempo de respuesta no delate si la cuenta existe. Devuelve el usuario o `None`.
-- **`find_user(text)`**: La cuenta que corresponde a lo escrito (usuario o correo), o None si no hay una sola.
+- **`find_user(text)`**: La cuenta que corresponde a lo escrito (usuario o correo), o None si no hay una sola. El usuario tiene que ser idéntico, con mayúsculas y minúsculas (desde la v59 también en MariaDB, que compara sin distinguirlas); el correo no distingue mayúsculas.
 
 #### `accounts/validators.py`
 
@@ -3248,6 +3253,7 @@ Selector con buscador (v28). Los `<select>` con `data-searchable` y 8 opciones o
 
 | Archivo | Qué hace |
 |---|---|
+| `deploy/zonas_horarias.sh` | Carga en MariaDB las tablas de zonas horarias si están vacías y comprueba que `CONVERT_TZ` a America/Santiago funcione (v59). Sin ellas, los filtros por día sobre fechas con hora no encuentran nada. Lo llaman `actualizar.sh` e `instalar_al2023.sh`. |
 | `deploy/probar_websocket.py` | Prueba de verdad el WebSocket: handshake a `/ws/live/` directo en Daphne y a través de Apache; da por bueno un 101 o el «403 Access denied» de Daphne y explica qué revisar si no llega. `actualizar.sh` lo corre al terminar. |
 | `deploy/actualizar.sh` | Pone al día una instalación existente. Desde la v28 deja listo el WebSocket (corre `al2023/agregar_websocket.sh`: Apache pasa `/ws/` y el servicio es Daphne) y al terminar prueba el WebSocket. Recibe la rama o etiqueta (por defecto `main`): baja la versión (`fetch`, `checkout`, `pull`), instala las dependencias, anota la versión desplegada en `COMMIT`, carga las variables de `/etc/sgr/sgr.env`, crea la carpeta de archivos subidos, ejecuta `check --deploy`, `migrate` y `collectstatic`, reinicia el servicio `sgr` y consulta `/salud/`. |
 | `deploy/instalar_ec2.sh` | Primera instalación en una instancia EC2 con Ubuntu: instala los paquetes (Python, git, nginx y redis), crea el usuario `sgr`, clona el repositorio en `/opt/sgr/app`, crea el entorno virtual, instala las dependencias y deja `/etc/sgr/sgr.env` para completar. |

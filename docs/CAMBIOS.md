@@ -17,6 +17,22 @@ Nombres que cambiaron en la v27 (los textos antiguos los mencionan con el nombre
 | `core/qa/esperado_vNN.py` | `core/qa/esperado_<tema>.py` (mismo tema que su archivo de pruebas) |
 | `sql/*.sql` (todos) | `sql/sgr_django.sql` (estructura vigente) |
 
+## Versión 59
+
+Toda la suite automática corrida en un servidor de pruebas en AWS igual al oficial (Amazon Linux 2023 con MariaDB 10.11), en vez de solo con SQLite en el notebook. Aparecieron tres errores reales que solo pasan con MariaDB, y varios problemas de las pruebas mismas. Sin migraciones ni tablas nuevas.
+
+### Qué cambia
+
+- **Zonas horarias de MariaDB** (`deploy/zonas_horarias.sh`, llamado por `actualizar.sh` e `instalar_al2023.sh`): MariaDB en Amazon Linux viene sin las tablas de zonas horarias, y entonces `CONVERT_TZ` devuelve NULL. El SGR muestra la hora de Chile, así que los filtros por día sobre campos de fecha y hora no encontraban nada: en **Informes** las evidencias aprobadas, pendientes y rechazadas salían en 0, y lo mismo en el tablero personal del funcionario (RF-028). El script carga las tablas si están vacías y comprueba la conversión a America/Santiago. Lo detectó `test_report_page_and_csv_for_all_delegations`. Prueba nueva en `core/test_deploy.py`.
+- **El usuario distingue mayúsculas también en MariaDB** (`accounts/backends.py`): MariaDB compara los textos sin distinguir mayúsculas (`utf8mb4_unicode_ci`), así que «EDITOR_A» con la clave correcta entraba como `editor_a`. En SQLite no pasaba. Ahora el usuario encontrado tiene que ser idéntico a lo escrito; el correo sigue sin distinguir mayúsculas. Vale para la web y para la app, que usan el mismo ingreso. Lo detectó `test_the_username_is_still_case_sensitive`, que ya existía.
+- **Conservación de datos con MariaDB** (`core/conservacion.py`, RNF-009): la búsqueda de beneficiarios inactivos usaba un máximo agrupado junto con un filtro por fecha de creación, y MariaDB la rechazaba («Unknown column ... created_at in 'HAVING'»). En el servidor, `conservar_datos` fallaba. Se reescribió con subconsultas y devuelve los mismos beneficiarios.
+- **Ejecutor de pruebas propio** (`core/ejecutor_pruebas.py`, `TEST_RUNNER`): Channels cierra la conexión a la base después de cada consulta del WebSocket. Con MariaDB eso cortaba la transacción de la prueba en curso y las siguientes fallaban en cadena («(2006)», `TransactionManagementError`). Mientras corren las pruebas, Channels ya no la cierra. Fuera de las pruebas no cambia nada.
+- **Base temporal de las pruebas en utf8mb4** (`sgr_project/settings.py`, `TEST`): MariaDB la creaba con su juego de caracteres por omisión (latin1 en Amazon Linux) y los textos con tildes o ñ fallaban solo en las pruebas.
+- **`ResetTests` como `TransactionTestCase`** (`core/test_carga_revision.py`): `--reiniciar` usa `flush`, que en MariaDB vacía las tablas con `TRUNCATE` y confirma en el acto, así que lo borrado no se deshacía y las pruebas siguientes encontraban la base sin permisos (cientos de 403). Además cada clase de ese archivo guarda los archivos subidos en su propia carpeta temporal, para que con `--parallel` una no cuente los archivos de otra.
+- **Prueba del color de la delegación** (`core/test_workspace.py`): guardaba un texto de 18 caracteres en una columna de 7. SQLite lo acepta y MariaDB no; ahora usa un valor malicioso de 7 caracteres.
+- **Prueba del buscador con Node 18** (`core/test_codes_search_and_charts.py`): importaba `searchable-select.js` por su nombre, y Node 18 (el que trae Amazon Linux 2023) lee un `.js` como CommonJS y no encontraba la función; Node 20 lo reconoce solo. Ahora carga el contenido del archivo como módulo y funciona con los dos.
+- **Dos pruebas que suponían SQLite:** `test_interface` esperaba códigos de delegación de dos dígitos exactos (en MariaDB los id no se reinician entre pruebas y llegan a DEL141), y la del importador de juntas de vecinos buscaba «NORTE» a secas, que MariaDB encuentra igual que «Norte».
+
 ## Versión 58
 
 Historial de valores de los parámetros (RF-038), dependencias con vulnerabilidades conocidas y dos detalles de la instalación en un servidor nuevo. Sin migraciones ni tablas nuevas.

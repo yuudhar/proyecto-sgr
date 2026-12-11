@@ -18,7 +18,8 @@ class HeaderTests(PortalTestCase):
     def test_it_shows_the_delegation_with_its_code_and_name_the_user_and_the_profiles(self):
         header = self.header()
         code = f"DEL{self.north.pk:02d}"
-        self.assertRegex(code, r"^DEL\d{2}$")
+        # Dos dígitos como mínimo: en MariaDB los id no se reinician entre pruebas y pueden pasar de 99.
+        self.assertRegex(code, r"^DEL\d{2,}$")
         self.assertIn(f'<span class="topbar-code">{code}</span>', header)
         self.assertIn("Delegación Norte", header)
         self.assertIn("Matías Cavieres", header)

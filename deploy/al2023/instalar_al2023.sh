@@ -57,6 +57,8 @@ if [ ! -f "$ENV_FILE" ]; then
   fi
 fi
 
+bash "$APP_DIR/deploy/zonas_horarias.sh" || echo "Aviso: revisa las zonas horarias de MariaDB: sudo bash $APP_DIR/deploy/zonas_horarias.sh" >&2
+
 cp "$APP_DIR/deploy/sgr.service" /etc/systemd/system/sgr.service
 systemctl daemon-reload
 systemctl enable sgr
