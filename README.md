@@ -575,7 +575,7 @@ Las peticiones llevan `Authorization: Bearer <token>`. El token vence a las `SGR
 
 ### Compilar e instalar la app
 
-Requiere Flutter (probado con 3.47) y el SDK de Android (sirve Android Studio).
+Requiere Flutter (probado con 3.50) y el SDK de Android (sirve Android Studio).
 
 ```bash
 cd movil

@@ -38,4 +38,4 @@ sleep 2
 curl -fsS http://127.0.0.1:8000/salud/ -H "Host: ${ALLOWED_HOSTS%%,*}" && echo " <- el servicio responde"
 echo "Prueba del WebSocket:"
 python3 "$APP_DIR/deploy/probar_websocket.py" "${ALLOWED_HOSTS%%,*}" || echo "Aviso: las pantallas igual se actualizan, pero cada 8 segundos y no al instante." >&2
-git -C "$APP_DIR" log -1 --format="Versión desplegada: %h %s (%cd)" --date=short
+sudo -u sgr git -C "$APP_DIR" log -1 --format="Versión desplegada: %h %s (%cd)" --date=short

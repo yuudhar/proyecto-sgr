@@ -2,7 +2,7 @@
 // La aprobación la hace Jefatura o Coordinación en la plataforma web; aquí se ve el resultado.
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'api.dart';

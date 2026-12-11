@@ -46,6 +46,8 @@
 
   {% if panel_template %}{% include panel_template %}{% endif %}
 
+  {% if history %}{% include "core/partials/history.html" %}{% endif %}
+
   {% if comments %}{% include "core/partials/comments.html" %}{% endif %}
 
   {% for block in blocks %}
