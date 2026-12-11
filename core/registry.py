@@ -926,6 +926,7 @@ class ValidationCrud(Crud):
 @registry.register
 class PeriodCrud(Crud):
     model = Period
+    show_history = True  # RF-038: historial de valores con su vigencia
     slug = "periodos"
     icon = "bi-calendar-range"
     title = "Período"
@@ -985,6 +986,7 @@ class PeriodCrud(Crud):
 @registry.register
 class GoalCrud(Crud):
     model = Goal
+    show_history = True  # RF-038: historial de valores con su vigencia
     slug = "metas"
     icon = "bi-bullseye"
     gender = "f"
@@ -1065,6 +1067,7 @@ class GoalCrud(Crud):
 @registry.register
 class IndicatorCrud(Crud):
     model = Indicator
+    show_history = True  # RF-038: historial de valores con su vigencia
     slug = "indicadores"
     icon = "bi-speedometer2"
     description = "Avance y cumplimiento de cada meta, con su semáforo."
@@ -1459,6 +1462,7 @@ class OfficerCrud(Crud):
 @registry.register
 class PositionCrud(Crud):
     model = Position
+    show_history = True  # RF-038: historial de valores con su vigencia
     slug = "cargos"
     icon = "bi-person-badge"
     deletable = True
@@ -1480,6 +1484,7 @@ class PositionCrud(Crud):
 @registry.register
 class PositionFunctionCrud(Crud):
     model = PositionFunction
+    show_history = True  # RF-038: historial de valores con su vigencia
     slug = "funciones-de-cargo"
     icon = "bi-list-check"
     state_filter = True
@@ -1518,6 +1523,7 @@ class PositionFunctionCrud(Crud):
 @registry.register
 class PositionItemCrud(Crud):
     model = PositionItem
+    show_history = True  # RF-038: historial de valores con su vigencia
     slug = "items-de-cargo"
     icon = "bi-diagram-3"
     description = "Ponderación de cada ítem para cada cargo, con bonificaciones y penalizaciones."
@@ -1542,6 +1548,7 @@ class PositionItemCrud(Crud):
 @registry.register
 class ServiceCrud(Crud):
     model = Service
+    show_history = True  # RF-038: historial de valores con su vigencia
     slug = "servicios"
     icon = "bi-card-checklist"
     deletable = True
@@ -1657,6 +1664,7 @@ class ItemColumns:
 @registry.register
 class ItemCrud(ItemRules, ItemColumns, Crud):
     model = Item
+    show_history = True  # RF-038: historial de valores con su vigencia
     slug = "items"
     icon = "bi-tags"
     title = "Ítem"
@@ -1781,6 +1789,7 @@ class SubAttentionCrud(ItemRules, ItemColumns, Crud):
 @registry.register
 class ManagementTypeCrud(Crud):
     model = ManagementType
+    show_history = True  # RF-038: historial de valores con su vigencia
     slug = "tipos-de-gestion"
     icon = "bi-signpost-split"
     deletable = True

@@ -17,7 +17,7 @@ from django.utils import timezone
 from django.views import View
 from django.views.generic import RedirectView
 
-from core import comments, export, ui
+from core import comments, export, historial, ui
 from core.audit import changed_fields, log_event, log_export
 from core.access import active_delegation, delegation_id_of, request_delegation
 from core.colors import HEX_COLOR
@@ -327,6 +327,8 @@ class Crud:
     detail_panel = ""
     # La ficha lleva la sección «Comentarios» (atención, compromisos y evidencias).
     comments = False
+    # v58 (RF-038): la ficha lleva el «Historial de cambios» con la vigencia de cada valor, leído de la auditoría.
+    show_history = False
     list_redirect = ""
     canvas = None
     canvas_default = True  # con tablero: abre en Kanban (True) o en lista (False) hasta que la persona elija
@@ -1348,6 +1350,7 @@ class CrudDetailView(CrudView):
             "breadcrumbs": self.breadcrumbs((ui.humanize_dates(obj), None)),
             "extra_actions": crud.extra_actions(request, obj),
             "comments": comments.panel(request, crud, obj, archived),
+            "history": historial.panel(request, crud, obj),
         }
         return render(request, "core/crud/detail.html", context)
 

@@ -17,6 +17,20 @@ Nombres que cambiaron en la v27 (los textos antiguos los mencionan con el nombre
 | `core/qa/esperado_vNN.py` | `core/qa/esperado_<tema>.py` (mismo tema que su archivo de pruebas) |
 | `sql/*.sql` (todos) | `sql/sgr_django.sql` (estructura vigente) |
 
+## Versión 58
+
+Historial de valores de los parámetros (RF-038), dependencias con vulnerabilidades conocidas y dos detalles de la instalación en un servidor nuevo. Sin migraciones ni tablas nuevas.
+
+### Qué cambia
+
+- **Historial de cambios de los parámetros** (RF-038, `core/historial.py`, `core/templates/core/partials/history.html`): la ficha de los ítems de cargo (ponderador, tipo, tope y vigencia), períodos (umbrales y tope ponderado), metas, indicadores, ítems, cargos, funciones de cargo, servicios y tipos de gestión trae la sección «Historial de cambios». Cada fila dice qué campo cambió, el valor anterior y el nuevo, quién lo cambió, desde cuándo rige el valor nuevo y hasta cuándo (hasta el siguiente cambio del mismo campo, o «Vigente»). No se agregan tablas: se lee de la auditoría (`core_auditlog`), que ya guardaba cada cambio con su fecha y sus valores. Se ve con el mismo permiso que la ficha. Lo que se cambie por fuera de las pantallas del SGR (panel de Django, comandos de carga o migraciones) no pasa por la auditoría y no aparece; la ficha lo avisa. Junto con lo que ya había (las metas guardan su versión, los períodos cerrados no se recalculan y los ítems de cargo tienen vigencia desde y hasta), el RF-038 queda completo.
+- Pruebas nuevas en `core/test_historial_parametros.py` (V58-01).
+- **App móvil 1.1.0** (`movil/`): compilada con Flutter 3.50.3 (antes 3.47.7). `cupertino_icons` pasa a 2.0.0 y se agrega `material_ui`, porque en Flutter 3.50 `package:flutter/material.dart` quedó obsoleto. El proyecto Android pasa al plugin de Android 9.3.1, Kotlin 2.4.20 y Gradle 9.5.0, los mínimos que pide esta versión de Flutter. La app hace lo mismo que la 1.0.0 y usa la misma API. `flutter analyze` sin observaciones y `flutter test` aprobado. La carpeta `movil/android/build/` queda fuera del repositorio.
+- **Pillow 12.3.0 → 13.0.0** (OWASP A06): `pip-audit` encontró 42 vulnerabilidades conocidas en Pillow 12.3.0, varias en los lectores de imágenes (TIFF, GIF, BMP, JPEG 2000, PDF). El SGR usa Pillow con cada foto de perfil que se sube: Django la abre para comprobar que es una imagen (`ImageField`) y `core/uploads.py` la recorta y le corrige la orientación. Un archivo manipulado subido como foto llegaba a esos lectores. La 13.0.0 las corrige y el código del SGR funciona igual (`ImageOps.exif_transpose`, `Image.LANCZOS`, guardado en JPEG y PNG).
+- **python-dotenv 1.0.1 → 1.2.2** (OWASP A06): dos vulnerabilidades al reescribir archivos `.env` con `set_key()`. El SGR solo lee el `.env` con `load_dotenv`, pero se actualiza igual para que `pip-audit` quede limpio.
+- **`instalar_al2023.sh` en una instancia limpia:** si se parte de Amazon Linux 2023 sin la AMI LAMP, `mod_ssl` deja un `ssl.conf` que apunta a `/etc/pki/tls/certs/localhost.crt`, que todavía no existe, y `httpd -t` fallaba. Ahora el script arranca antes el servicio `httpd-init`, que es el que trae Apache para generarlo, y recién después revisa la configuración.
+- **`actualizar.sh`:** la última línea («Versión desplegada») corría `git` como root sobre un repositorio del usuario `sgr` y Git lo rechazaba («dubious ownership»), con lo que el script terminaba con error aunque todo había salido bien. Ahora corre como `sgr`.
+
 ## Versión 57
 
 Código por correo antes del QR de la verificación en dos pasos, y la verificación opcional mientras la municipalidad no la exija. Sin migraciones ni tablas nuevas: el código vive en la sesión del navegador.

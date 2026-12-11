@@ -36,6 +36,7 @@ from core.qa.esperado_v54 import ESPERADO as _V54
 from core.qa.esperado_v55 import ESPERADO as _V55
 from core.qa.esperado_v56 import ESPERADO as _V56
 from core.qa.esperado_v57 import ESPERADO as _V57
+from core.qa.esperado_v58 import ESPERADO as _V58
 
 REQUISITOS = {
     "A1-01": ("A1", "Login: usuario o correo más contraseña, validación y acceso según perfil"),
@@ -134,6 +135,7 @@ REQUISITOS = {
     "V54-01": ("Versión 54", "Trimestre único: el período es el mismo para todas las delegaciones; «Agregar trimestre» crea uno solo, el formulario y el listado de períodos no tienen delegación, no se aceptan traslapes (pueden estar vigentes varios trimestres a la vez) y la migración une los trimestres repetidos con sus metas, ajustes y felicitaciones"),
     "V55-01": ("Versión 55", "App móvil para el Funcionario en terreno: inicia sesión con un token que vence y se invalida al cambiar la clave, ve los compromisos a su cargo y sube fotos o archivos como evidencia de la atención del compromiso, con las mismas validaciones, permisos, delegación y auditoría que la web; la aprobación se hace en la web y la app ve el resultado"),
     "V55-02": ("Versión 55", "Datos de revisión realistas para la presentación: las metas de atenciones de 2026 tienen un objetivo trimestral creíble (15 a 24) y cada funcionario tiene las atenciones con evidencia aprobada que explican su avance; el trimestre en curso muestra semáforos verde, ámbar y rojo"),
+    "V58-01": ("Versión 58", "Historial de cambios en la ficha de cada parámetro (ítems de cargo, períodos, metas, indicadores, ítems, cargos, funciones de cargo, servicios y tipos de gestión): cada valor con su vigencia desde y hasta, quién lo cambió y el valor anterior, leído de la auditoría sin tablas nuevas"),
     "V57-02": ("Versión 57", "La verificación en dos pasos queda opcional mientras la municipalidad no la exija: cada cuenta la activa en Mi perfil y quien la activó la usa; el script verificacion_obligatoria.sh la hace obligatoria (o la vuelve opcional) con un comando, y antes avisa qué cuentas internas no tienen un correo real donde recibir el código"),
     "V57-01": ("Versión 57", "Código por correo antes del QR de la verificación en dos pasos (ISO 27001 A.8.5): para activarla, en el primer ingreso o desde Mi perfil, primero se escribe un código de 6 dígitos enviado al correo de la cuenta; vence en 10 minutos, sirve una vez, no se guarda en claro, cinco equivocados bloquean 15 minutos y sin correo no se muestra el QR; se activa solo si el servidor tiene correo configurado"),
     "V56-09": ("Versión 56", "Política de conservación de datos (Ley 19.628): el comando conservar_datos informa los plazos; con --aplicar borra las sesiones vencidas y archiva (sin borrar) a los beneficiarios sin atenciones en el plazo configurado, con su fila de auditoría; nunca toca atenciones, evidencias, indicadores ni auditoría"),
@@ -170,6 +172,7 @@ REQUISITOS = {
     "RF-028": ("Informe SGR", "Inicio del funcionario con sus metas, evidencias, compromisos y actividad del período"),
     "RF-030": ("Informe SGR", "Actividad reciente por funcionario: último ingreso, días sin ingreso, registros y promedio diario"),
     "RF-031": ("Informe SGR", "Vista global por cargos con sus funcionarios, metas y cifras logradas por equipo"),
+    "RF-038": ("Informe SGR", "Versionar parámetros: conservar la vigencia histórica de metas, ponderadores, catálogos y reglas de cálculo"),
     "RF-034": ("Informe SGR", "Edición concurrente: un cambio ajeno no se pisa sin aviso y se dice quién, cuándo y qué cambió"),
     "RNF-009": ("Informe SGR", "Protección de datos personales (Ley 19.628): los datos se conservan solo mientras se necesitan, según una política de conservación"),
     "RNF-003": ("Informe SGR", "Integridad de los datos al guardar: bloqueo de la fila y control de duplicados"),
@@ -487,12 +490,14 @@ CLASES = {
     "QuarterInTopbarTests": (["V53-01"], "Trimestre de la persona en la barra superior", _SEMILLA + "; trimestres creados en la prueba"),
     "FeedbackRenameTests": (["V53-02"], "Felicitaciones y reclamos: nombre nuevo", _SEMILLA + "; sesión del Super Usuario"),
     "ViewSwitchTests": (["V53-03"], "Vista Lista/Kanban de las pantallas con estado", _SEMILLA + "; sesiones del Super Usuario y de consulta"),
+    "ParameterHistoryTests": (["V58-01", "RF-038"], "Historial de valores de los parámetros", _SEMILLA + "; sesión del Super Usuario; ponderador cambiado en la prueba"),
+    "SplitValuesTests": (["V58-01"], "Separar los campos que anota la auditoría", "No necesita datos: textos de ejemplo"),
     "LeaderBeneficiaryTests": (["V53-04"], "Directiva vinculada a beneficiario por el RUT", _SEMILLA + "; organización con su directiva"),
     "QuartersAheadTests": (["V53-05"], "Trimestres hasta 10 años hacia adelante", _SEMILLA + "; sesión del Super Usuario"),
     "SolicitanteTests": (["V39-02"], "Tipo de solicitante en la atención", _SEMILLA + "; sesión de Matías Cavieres (Norte); organización con su directiva"),
 }
 
 ESPERADO = {}
-for _grupo in (_ACCESO, _MANTENEDORES, _INGRESO, _LISTADOS, _DESPLIEGUE, _VALIDACIONES, _ARCHIVOS_Y_FOTO, _ELIMINAR_Y_LISTADOS, _USUARIOS_ELIMINADOS, _TIEMPO_REAL, _RITMO_Y_COMPROMISOS, _RESULTADOS_Y_CALCULO, _CODES_SEARCH_AND_CHARTS, _REGLAS_PUNTAJE, _CIERRE_Y_AUSENCIAS, _FELICITACIONES_EQUIPO_Y_JJVV, _TUBO_DE_TRABAJO, _CLIENTE_Y_RECORTE, _ERRORES, _LISTADO_Y_PERFIL, _CARGA_REVISION, _ENSAYO_REVISION, _CARTAS_Y_COMPROMISOS, _DIRECTIVA_Y_SOLICITANTE, _CAMBIO_DE_TRIMESTRE, _LIMITE_DE_FECHAS, _CLIENTE_DESDE_COMPROMISO, _AVISO_DE_EDICION, _COMENTARIOS, _RESPALDO, _FUNCIONES_DE_CARGO, _TUBO_DE_CARTAS, _EVENTOS_ORGANIZACION, _V53, _V54, _V55, _V56, _V57, ):
+for _grupo in (_ACCESO, _MANTENEDORES, _INGRESO, _LISTADOS, _DESPLIEGUE, _VALIDACIONES, _ARCHIVOS_Y_FOTO, _ELIMINAR_Y_LISTADOS, _USUARIOS_ELIMINADOS, _TIEMPO_REAL, _RITMO_Y_COMPROMISOS, _RESULTADOS_Y_CALCULO, _CODES_SEARCH_AND_CHARTS, _REGLAS_PUNTAJE, _CIERRE_Y_AUSENCIAS, _FELICITACIONES_EQUIPO_Y_JJVV, _TUBO_DE_TRABAJO, _CLIENTE_Y_RECORTE, _ERRORES, _LISTADO_Y_PERFIL, _CARGA_REVISION, _ENSAYO_REVISION, _CARTAS_Y_COMPROMISOS, _DIRECTIVA_Y_SOLICITANTE, _CAMBIO_DE_TRIMESTRE, _LIMITE_DE_FECHAS, _CLIENTE_DESDE_COMPROMISO, _AVISO_DE_EDICION, _COMENTARIOS, _RESPALDO, _FUNCIONES_DE_CARGO, _TUBO_DE_CARTAS, _EVENTOS_ORGANIZACION, _V53, _V54, _V55, _V56, _V57, _V58, ):
     for _clase, _metodos in _grupo.items():
         ESPERADO.setdefault(_clase, {}).update(_metodos)

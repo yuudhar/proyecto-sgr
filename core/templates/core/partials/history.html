@@ -1,0 +1,48 @@
+{% load core_ui %}
+<section class="panel" aria-label="Historial de cambios" id="historial">
+  <div class="panel-head">
+    <h2 class="panel-title">Historial de cambios</h2>
+    <span class="panel-note">{{ history.changes }} cambio{{ history.changes|pluralize }} de valores</span>
+  </div>
+  {% if history.entries %}
+  <div class="table-responsive">
+    <table class="table data-table align-middle mb-0">
+      <caption class="visually-hidden">Valores que tuvo este registro, del cambio más reciente al más antiguo, con su vigencia</caption>
+      <thead>
+        <tr>
+          <th scope="col">Vigente desde</th>
+          <th scope="col">Campo</th>
+          <th scope="col">Cambio</th>
+          <th scope="col">Vigente hasta</th>
+          <th scope="col">Quién</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in history.entries %}
+          {% for change in entry.changes %}
+          <tr>
+            <td>{{ entry.date|fdatetime }}</td>
+            <th scope="row">{{ change.label }}</th>
+            <td>{{ change.before }} <i class="bi bi-arrow-right" aria-hidden="true"></i><span class="visually-hidden">pasó a</span> <strong>{{ change.after }}</strong></td>
+            <td>{% if change.until %}{{ change.until|fdatetime }}{% else %}<span class="badge text-bg-success">Vigente</span>{% endif %}</td>
+            <td>{{ entry.user }}</td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td>{{ entry.date|fdatetime }}</td>
+            <th scope="row">—</th>
+            <td>{{ entry.event }}</td>
+            <td></td>
+            <td>{{ entry.user }}</td>
+          </tr>
+          {% endfor %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if history.full %}<p class="panel-body muted small mb-0">Se muestran los {{ history.limit }} cambios más recientes. El resto está en la Auditoría.</p>{% endif %}
+  {% else %}
+  <p class="panel-body muted mb-0">Este registro no tiene cambios guardados desde las pantallas del SGR.</p>
+  {% endif %}
+  <p class="panel-body muted small mb-0">Cada valor rige desde el cambio que lo guardó hasta el siguiente cambio del mismo campo. Se registran los cambios hechos desde las pantallas del SGR; los que se hagan desde el panel técnico o con comandos de carga no aparecen aquí.</p>
+</section>

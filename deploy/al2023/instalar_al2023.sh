@@ -62,6 +62,12 @@ systemctl daemon-reload
 systemctl enable sgr
 
 sed "s|__HOST__|$HOST|g" "$APP_DIR/deploy/al2023/apache-http.conf" > /etc/httpd/conf.d/00-sgr.conf
+# En una imagen de Amazon Linux 2023 limpia (sin la AMI LAMP), mod_ssl trae ssl.conf apuntando a un certificado de
+# ejemplo que recién se genera al arrancar Apache por primera vez (servicio httpd-init); sin él, httpd -t falla.
+# httpd-init solo actúa si falta el certificado o su llave, así que se puede repetir.
+if [ -f /etc/httpd/conf.d/ssl.conf ] && { [ ! -s /etc/pki/tls/certs/localhost.crt ] || [ ! -s /etc/pki/tls/private/localhost.key ]; }; then
+  systemctl start httpd-init.service
+fi
 httpd -t
 systemctl enable --now httpd
 systemctl reload httpd
