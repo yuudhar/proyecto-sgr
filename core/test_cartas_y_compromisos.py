@@ -180,6 +180,20 @@ class CompromisosBoardTests(BoardBase):
         self.assertTrue(Commitment.objects.get(requester="Club de Adulto Mayor").physical)
 
 
+class UpcomingCommitmentsTests(BoardBase):
+    """Dashboard: «Próximos compromisos» muestra los que vencen desde hoy; los vencidos se cuentan en «Pendientes»."""
+
+    def test_overdue_commitments_are_not_listed_as_upcoming(self):
+        make_commitment(self.north, self.cavieres, self.territory, "Vencido Hace Meses", due_date=portal_today() - timedelta(days=90))
+        make_commitment(self.north, self.cavieres, self.territory, "Vence Hoy", due_date=portal_today())
+        make_commitment(self.north, self.cavieres, self.territory, "Vence Pronto", due_date=portal_today() + timedelta(days=3))
+        self.login_as("matias.cavieres")
+        response = self.client.get(reverse("core:dashboard"))
+        requesters = [row.obj.requester for row in response.context["upcoming_commitments"]["rows"]]
+        self.assertNotIn("Vencido Hace Meses", requesters)
+        self.assertEqual(requesters[:2], ["Vence Hoy", "Vence Pronto"])
+
+
 class CompromisosMoveTests(BoardBase):
     """Los botones de la tarjeta pasan el compromiso al estado siguiente y lo dejan en el historial."""
 

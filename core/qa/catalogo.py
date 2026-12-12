@@ -403,6 +403,7 @@ CLASES = {
     "EnsayoHerramientaYGuiaTests": (["V37-02", "V37-03"], "Herramienta y guía del ensayo", _SIN_BD),
     "CartasBoardTests": (["V38-01"], "Cartas en canvas", _SEMILLA + "; sesión de Jefatura (Norte); cartas creadas en la prueba"),
     "CompromisosBoardTests": (["V38-02"], "Compromisos en canvas", _SEMILLA + "; sesión de Matías Cavieres (Norte)"),
+    "UpcomingCommitmentsTests": (["RF-019"], "Próximos compromisos en el dashboard", _SEMILLA + "; sesión de Matías Cavieres (Norte)"),
     "CompromisosMoveTests": (["V38-02"], "Cambio de estado desde la tarjeta", _SEMILLA + "; sesiones de Matías Cavieres y Consulta; compromisos de Norte y Sur creados en la prueba"),
     "AttentionWithVisitTests": (["V38-02"], "Atención con visita crea su compromiso de terreno", _SEMILLA + "; sesión de Matías Cavieres (Norte)"),
     "ReportsCountEverythingTests": (["V38-02"], "El resumen colectivo cuenta todos los compromisos", _SEMILLA + "; sesión de Jefatura (Norte)"),

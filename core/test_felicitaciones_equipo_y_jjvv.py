@@ -562,6 +562,19 @@ class TeamScoreTests(SimpleTestCase):
         team = team_score([person(1, "A", [item("Visitas", 50, 10, 10), item("Charlas", 25, 4, 2)], 62)], PERIOD)
         self.assertEqual(team["score"], Decimal("83.33"))
 
+    def test_the_average_weight_is_shown_with_two_decimals(self):
+        """Con ponderadores distintos (20, 20 y 100) el promedio no es exacto: en pantalla va redondeado."""
+        team = team_score(
+            [
+                person(1, "A", [item("Visitas", 20, 10, 5)], 50),
+                person(2, "B", [item("Visitas", 20, 10, 5)], 50),
+                person(3, "C", [item("Visitas", 100, 10, 5)], 50),
+            ],
+            PERIOD,
+        )
+        self.assertEqual(team["lines"][0]["weight_shown"], Decimal("46.67"))
+        self.assertEqual(team["score"], Decimal("50.00"))
+
     def test_an_absence_lowers_the_target_of_the_team(self):
         team = team_score(
             [person(1, "A", [item("Visitas", 100, 5, 5)], 120), person(2, "B", [item("Visitas", 100, 10, 5)], 50)], PERIOD
