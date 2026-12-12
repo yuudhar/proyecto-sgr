@@ -44,6 +44,12 @@ que las conexiones persistentes no se reutilizan y se acumulan hasta el máximo 
 - En los servidores instalados se corrige editando `/etc/sgr/sgr.env` y reiniciando `sgr` (no hace falta actualizar el código).
 - Repetida la prueba con `DB_CONN_MAX_AGE=0`: 0 errores hasta 40 usuarios y recuperación normal al bajar la carga.
 
+### App móvil 1.2.0 (12-dic): imagen de la Municipalidad de La Serena
+
+- La pantalla de ingreso muestra el escudo de La Serena y «Ilustre Municipalidad de La Serena», igual que la barra superior de la web (`movil/assets/escudo-la-serena.png`, el mismo escudo de `core/static/core/img/`).
+- El ícono de la app en el celular es el escudo y su nombre pasa a «Municipalidad La Serena».
+- Versión 1.2.0 (código 3). No cambia la conexión con la API ni el servidor. `flutter analyze` sin observaciones y `flutter test` aprobado.
+
 ## Versión 58
 
 Historial de valores de los parámetros (RF-038), dependencias con vulnerabilidades conocidas y dos detalles de la instalación en un servidor nuevo. Sin migraciones ni tablas nuevas.

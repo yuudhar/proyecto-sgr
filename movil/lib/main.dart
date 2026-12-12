@@ -24,7 +24,7 @@ class SgrMovil extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'SGR móvil',
+      title: 'Municipalidad de La Serena',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: vino, primary: vino, surface: Colors.white),
@@ -120,11 +120,15 @@ class _PantallaIngresoState extends State<PantallaIngreso> {
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(color: vino, borderRadius: BorderRadius.circular(12)),
-                    child: const Column(children: [
-                      Icon(Icons.bar_chart_rounded, color: Colors.white, size: 48),
-                      SizedBox(height: 8),
-                      Text('SGR', style: TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.bold)),
-                      Text('Sistema de Gestión de Resultados', style: TextStyle(color: Colors.white70)),
+                    child: Column(children: [
+                      Image.asset('assets/escudo-la-serena.png', height: 96, semanticLabel: 'Escudo de La Serena'),
+                      const SizedBox(height: 8),
+                      const Text('Ilustre Municipalidad de La Serena',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 4),
+                      const Text('Sistema de Gestión de Resultados (SGR)',
+                          textAlign: TextAlign.center, style: TextStyle(color: Colors.white70)),
                     ]),
                   ),
                   const SizedBox(height: 24),
