@@ -46,7 +46,7 @@ def team_score(summaries, period):
         weight = sum(row["weights"], Decimal(0)) / len(row["weights"])
         percent = row["progress"] * HUNDRED / row["target"] if row["target"] else Decimal(0)
         compliance = min(percent, cap)
-        lines.append({**row, "weight": weight, "percent": money(percent), "compliance": money(compliance),
+        lines.append({**row, "weight": weight, "weight_shown": money(weight), "percent": money(percent), "compliance": money(compliance),
                       "capped": percent > cap, "factor": (compliance / percent) if percent else Decimal(0)})
 
     total_weight = sum((line["weight"] for line in lines), Decimal(0))

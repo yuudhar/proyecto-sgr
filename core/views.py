@@ -598,6 +598,7 @@ def dashboard(request):
         upcoming = (
             commitments.get_queryset(request)
             .exclude(status=Commitment.Status.FULFILLED)
+            .filter(due_date__gte=timezone.localdate())  # los vencidos se cuentan en «Pendientes», no son «próximos»
             .order_by("due_date", "pk")
         )
         columns, rows = mini_table(
