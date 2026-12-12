@@ -33,6 +33,17 @@ Toda la suite automática corrida en un servidor de pruebas en AWS igual al ofic
 - **Prueba del buscador con Node 18** (`core/test_codes_search_and_charts.py`): importaba `searchable-select.js` por su nombre, y Node 18 (el que trae Amazon Linux 2023) lee un `.js` como CommonJS y no encontraba la función; Node 20 lo reconoce solo. Ahora carga el contenido del archivo como módulo y funciona con los dos.
 - **Dos pruebas que suponían SQLite:** `test_interface` esperaba códigos de delegación de dos dígitos exactos (en MariaDB los id no se reinician entre pruebas y llegan a DEL141), y la del importador de juntas de vecinos buscaba «NORTE» a secas, que MariaDB encuentra igual que «Norte».
 
+### Ajuste posterior a la v59 (12-dic): conexiones a la base con Daphne
+
+La prueba de carga en el servidor de pruebas de AWS (t3.large, MariaDB) mostró que con 20 usuarios a la vez el sitio
+quedaba sin base de datos: MariaDB respondía `Too many connections` (1040) y no se recuperaba al bajar la carga. La causa
+era `DB_CONN_MAX_AGE=60` en `/etc/sgr/sgr.env`: con Daphne (ASGI) cada petición puede atenderse en un hilo distinto, así
+que las conexiones persistentes no se reutilizan y se acumulan hasta el máximo de MariaDB (151), donde quedan hasta 8 horas.
+
+- `deploy/al2023/sgr.env.example`: `DB_CONN_MAX_AGE=0`, como recomienda Django para ASGI. El valor por omisión del código ya era 0.
+- En los servidores instalados se corrige editando `/etc/sgr/sgr.env` y reiniciando `sgr` (no hace falta actualizar el código).
+- Repetida la prueba con `DB_CONN_MAX_AGE=0`: 0 errores hasta 40 usuarios y recuperación normal al bajar la carga.
+
 ## Versión 58
 
 Historial de valores de los parámetros (RF-038), dependencias con vulnerabilidades conocidas y dos detalles de la instalación en un servidor nuevo. Sin migraciones ni tablas nuevas.
