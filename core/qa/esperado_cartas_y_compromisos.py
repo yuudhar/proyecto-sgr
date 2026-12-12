@@ -14,6 +14,9 @@ ESPERADO = {
         "the_indicators_count_by_state_and_give_the_resolution_rate": "Los indicadores cuentan por estado y entregan la tasa de resolución.",
         "a_commitment_created_by_hand_in_compromisos_is_physical": "Un compromiso creado a mano en Compromisos queda marcado como de terreno.",
     },
+    "UpcomingCommitmentsTests": {
+        "overdue_commitments_are_not_listed_as_upcoming": "«Próximos compromisos» del dashboard muestra los que vencen desde hoy, en orden, y no los vencidos.",
+    },
     "CompromisosMoveTests": {
         "a_card_moves_to_the_next_state_and_it_is_left_in_the_history": "Un botón de la tarjeta pasa el compromiso al estado siguiente y lo deja en el historial.",
         "a_move_the_rules_do_not_allow_is_refused_and_nothing_changes": "Un cambio que las reglas no permiten se rechaza y no cambia nada.",

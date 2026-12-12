@@ -60,6 +60,7 @@ ESPERADO = {
         "the_contributions_add_up_to_the_score": "Los aportes de las personas suman el puntaje del equipo.",
         "the_contributions_add_up_to_the_score_even_with_the_cap": "Los aportes suman el puntaje del equipo incluso cuando llega al tope.",
         "each_item_is_weighted_by_the_average_weight_and_the_score_is_on_a_base_of_100": "Cada ítem se pondera con el ponderador promedio y el puntaje queda en base 100.",
+        "the_average_weight_is_shown_with_two_decimals": "Con ponderadores distintos, el ponderador promedio del ítem se muestra redondeado a dos decimales.",
         "weights_that_do_not_add_up_to_100_are_scaled": "Si los ponderadores no suman 100 %, el puntaje se lleva a base 100.",
         "an_absence_lowers_the_target_of_the_team": "Una ausencia baja la meta del equipo igual que la individual.",
         "without_calculated_indicators_the_progress_is_zero": "Sin indicadores calculados el avance es cero.",
