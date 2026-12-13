@@ -44,6 +44,15 @@ que las conexiones persistentes no se reutilizan y se acumulan hasta el máximo 
 - En los servidores instalados se corrige editando `/etc/sgr/sgr.env` y reiniciando `sgr` (no hace falta actualizar el código).
 - Repetida la prueba con `DB_CONN_MAX_AGE=0`: 0 errores hasta 40 usuarios y recuperación normal al bajar la carga.
 
+### Ajuste posterior a la v59 (12-dic): revisión del servidor oficial antes de la demo
+
+Al revisar el servidor oficial con los datos de demostración aparecieron dos errores de pantalla. Sin migraciones ni tablas nuevas.
+
+- **Ponderador del puntaje de equipo con dos decimales** (`planning/team.py`, `core/templates/core/partials/team_score.html`, RF-048): el ponderador de cada ítem del equipo es el promedio de los ponderadores de sus integrantes. Cuando no daba exacto (por ejemplo 20 % en los gestores sociales y 100 % en los demás cargos), la tabla lo mostraba sin redondear: «59,245283018867924528301886 79 %». Ahora se muestra con dos decimales («59,25 %»). El cálculo del puntaje no cambia.
+- **«Próximos compromisos» sin los vencidos** (`core/views.py`, RF-019): el dashboard listaba los compromisos abiertos más antiguos, aunque su fecha ya hubiera pasado (por ejemplo 27/12/2025). Ahora muestra los que vencen desde hoy; los vencidos se siguen contando en «Pendientes».
+- Dos pruebas nuevas (`TeamScoreTests.test_the_average_weight_is_shown_with_two_decimals` y `UpcomingCommitmentsTests`). La suite pasa con 2.197 pruebas en el notebook (SQLite) y en el servidor de pruebas de AWS (MariaDB), y Selenium 30 de 30 en el servidor de pruebas con este mismo código.
+- **Datos de demostración del servidor oficial:** faltaba aplicar `corregir_datos_revision --aplicar` (el tablero Norte mostraba 4,1 % y quedó en 72,5 %). Además, las metas personales de Atención Social de los gestores sociales tenían ponderador 100 % y, sumadas a la meta del cargo (80 %), daban 180 %. Se dejaron en 20 % en los cuatro trimestres (216 metas). Las dos correcciones se hicieron con respaldo previo y no son cambios del código: `cargar_datos_revision` ya carga los datos corregidos.
+
 ### App móvil 1.2.0 (12-dic): imagen de la Municipalidad de La Serena
 
 - La pantalla de ingreso muestra el escudo de La Serena y «Ilustre Municipalidad de La Serena», igual que la barra superior de la web (`movil/assets/escudo-la-serena.png`, el mismo escudo de `core/static/core/img/`).
