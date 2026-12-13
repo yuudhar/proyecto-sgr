@@ -38,6 +38,7 @@ Toda la suite automática corrida en un servidor de pruebas en AWS igual al ofic
 - La dirección por defecto pasa a `https://32.198.200.215` (`movil/lib/api.dart`), porque el servidor oficial queda con HTTPS (certificado de Let's Encrypt para la IP, con `deploy/al2023/https_certificado.sh`).
 - Con HTTPS, Apache redirige `http://` a `https://`, y la app no sigue esa redirección en el ingreso (es un POST). Por eso `direccionServidor()` cambia la dirección antigua `http://32.198.200.215`, guardada en el teléfono o escrita a mano, por la nueva: un celular con la 1.2.0 sigue funcionando con solo instalar la 1.2.1 encima. Las demás direcciones (por ejemplo, un servidor local) quedan como están.
 - Versión 1.2.1 (código 4), firmada con la misma llave que la 1.2.0. `flutter analyze` sin observaciones y `flutter test` aprobado, con una prueba nueva de la dirección.
+- En el servidor oficial: `actualizar.sh main`, puerto 443 abierto en el grupo de seguridad y `https_certificado.sh 32.198.200.215` (primero con `--prueba`). Después, Selenium 30 de 30 y OWASP 19 de 19 por `https://`, y la simulación de renovación aprobada. HSTS queda apagado a propósito: con un certificado de 6 días, una renovación fallida haría que los navegadores bloquearan el sitio.
 
 ### Ajuste posterior a la v59 (13-dic): script de HTTPS
 
@@ -45,7 +46,7 @@ Toda la suite automática corrida en un servidor de pruebas en AWS igual al ofic
 - `core/test_deploy.py`: la prueba de los scripts de Amazon Linux revisa además que Apache se recargue en su propia línea y antes de activar `HTTPS`. No se agregan pruebas: la suite sigue en 2.197.
 - **El dominio entra en `ALLOWED_HOSTS`:** el script cambiaba `CSRF_TRUSTED_ORIGINS` a `https://<dominio>`, pero no agregaba el dominio a `ALLOWED_HOSTS`, que solo tenía la IP. Con un dominio, Django respondía «Bad Request (400)» a todo. Ahora lo agrega si no está, sin borrar los que ya había. Con una IP no cambia nada, porque ya estaba en la lista.
 - Probado completo en el servidor de pruebas de AWS con `18-209-183-50.sslip.io`: certificado de Let's Encrypt, HTTP redirige a HTTPS (también entrando por la IP), ingreso con CSRF, cookies de sesión y CSRF solo por HTTPS, WebSocket por el puerto 443 y renovación automática.
-- No cambia nada en el servidor oficial: sigue en HTTP.
+- Ese día, antes de la app 1.2.1, el servidor oficial seguía en HTTP; el HTTPS se activó ahí después (ver «App móvil 1.2.1»).
 
 ### Ajuste posterior a la v59 (12-dic): conexiones a la base con Daphne
 

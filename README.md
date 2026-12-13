@@ -224,7 +224,7 @@ Los compromisos de los que un funcionario es responsable suman a su resultado de
 
 Cada día hábil a las 08:00, el temporizador `sgr-avisos.timer` corre `python manage.py enviar_avisos`. A cada cuenta interna activa con correo le llega un resumen de sus compromisos vencidos o por vencer (en los próximos `SGR_DIAS_POR_VENCER` días) y, si puede validar, de las evidencias de otras personas que esperan su revisión. Si no tiene nada pendiente, no se le escribe.
 
-- Se activa con `SGR_AVISOS_CORREO=True` y un servidor de correo en el `.env` (los mismos datos que la recuperación de contraseña). `SGR_URL_BASE` (por ejemplo `http://32.198.200.215`) arma los enlaces del correo.
+- Se activa con `SGR_AVISOS_CORREO=True` y un servidor de correo en el `.env` (los mismos datos que la recuperación de contraseña). `SGR_URL_BASE` (por ejemplo `https://32.198.200.215`) arma los enlaces del correo.
 - `python manage.py enviar_avisos --simular` muestra a quién y qué se enviaría, sin enviar; `--usuario <cuenta>` lo limita a una cuenta.
 
 ### Alertas de monitoreo (v56)
@@ -415,9 +415,9 @@ Para ensayar antes los diez pasos con estas cuentas (pruebas automáticas, herra
 
 | Dato | Valor |
 |---|---|
-| Dirección de acceso | `http://32.198.200.215/` (IP elástica de la instancia EC2); pasa a `https://32.198.200.215/` al activar el certificado |
+| Dirección de acceso | `https://32.198.200.215/` (IP elástica de la instancia EC2, con certificado de Let's Encrypt para la IP desde el 13-dic; `http://` redirige a `https://`) |
 | Recurso AWS | Una instancia EC2 con Amazon Linux 2023 (AMI LAMP): Apache, Daphne y MariaDB 10.11 en la misma máquina |
-| Commit desplegado | `/salud/` (por ejemplo `http://32.198.200.215/salud/`) muestra la etiqueta y el commit que están corriendo; se compara con el último commit de `main` |
+| Commit desplegado | `/salud/` (por ejemplo `https://32.198.200.215/salud/`) muestra la etiqueta y el commit que están corriendo; se compara con el último commit de `main` |
 
 ### Cómo arrancan HTTP y WebSocket
 
@@ -718,7 +718,7 @@ La matriz de menús por rol está en `docs/evidencias/matriz_menus_por_rol.md`.
 
 | Dato | Valor |
 |---|---|
-| URL de AWS | `http://32.198.200.215/` (IP elástica de la instancia EC2); pasa a `https://32.198.200.215/` al activar el certificado |
+| URL de AWS | `https://32.198.200.215/` (IP elástica de la instancia EC2, con certificado de Let's Encrypt para la IP desde el 13-dic; `http://` redirige a `https://`) |
 | Versión desplegada | `https://<url>/salud/` muestra el commit y la etiqueta que está corriendo, para comprobar que es la versión entregada |
 | Repositorio | `https://github.com/yuudhar/proyecto-sgr` (rama `main` y la etiqueta `entrega-2`) |
 | Acceso de evaluación | Cuentas de la tabla de cuentas de prueba (el docente recibe la contraseña por el canal acordado) |
