@@ -40,6 +40,11 @@ fi
 rm -f /etc/httpd/conf.d/00-sgr.conf.antes
 systemctl reload httpd
 
+HOSTS_ACTUALES="$(sed -n 's/^ALLOWED_HOSTS=//p' "$ENV_FILE")"
+case ",$HOSTS_ACTUALES," in
+  *",$HOST,"*) ;;
+  *) fijar ALLOWED_HOSTS "${HOSTS_ACTUALES:+$HOSTS_ACTUALES,}$HOST" ;;
+esac
 fijar HTTPS True
 fijar CSRF_TRUSTED_ORIGINS "https://$HOST"
 systemctl restart sgr
