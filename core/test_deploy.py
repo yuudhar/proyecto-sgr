@@ -182,6 +182,10 @@ class ConfigurationFilesTests(SimpleTestCase):
         self.assertIn("certbot>=5.4", https)
         self.assertIn("--ip-address", https)
         self.assertIn("--preferred-profile shortlived", https)
+        lineas = [linea.strip() for linea in https.splitlines()]
+        self.assertIn("systemctl reload httpd", lineas, "Apache tiene que recargarse en su propia línea")
+        self.assertLess(lineas.index("systemctl reload httpd"), lineas.index("fijar HTTPS True"),
+                        "Apache tiene que servir HTTPS antes de que Django empiece a redirigir")
 
     def test_the_deploy_loads_the_mariadb_time_zones(self):
         """v59: sin las tablas de zonas horarias, MariaDB devuelve NULL en CONVERT_TZ y los filtros por día no

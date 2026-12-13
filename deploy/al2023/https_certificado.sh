@@ -37,7 +37,8 @@ if ! httpd -t; then
   echo "La configuración de Apache falló; quedó la anterior." >&2
   exit 1
 fi
-rm -f /etc/httpd/conf.d/00-sgr.conf.antes   systemctl reload httpd
+rm -f /etc/httpd/conf.d/00-sgr.conf.antes
+systemctl reload httpd
 
 fijar HTTPS True
 fijar CSRF_TRUSTED_ORIGINS "https://$HOST"
