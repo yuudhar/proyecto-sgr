@@ -33,6 +33,12 @@ Toda la suite automática corrida en un servidor de pruebas en AWS igual al ofic
 - **Prueba del buscador con Node 18** (`core/test_codes_search_and_charts.py`): importaba `searchable-select.js` por su nombre, y Node 18 (el que trae Amazon Linux 2023) lee un `.js` como CommonJS y no encontraba la función; Node 20 lo reconoce solo. Ahora carga el contenido del archivo como módulo y funciona con los dos.
 - **Dos pruebas que suponían SQLite:** `test_interface` esperaba códigos de delegación de dos dígitos exactos (en MariaDB los id no se reinician entre pruebas y llegan a DEL141), y la del importador de juntas de vecinos buscaba «NORTE» a secas, que MariaDB encuentra igual que «Norte».
 
+### Ajuste posterior a la v59 (13-dic): script de HTTPS
+
+- **`deploy/al2023/https_certificado.sh`:** después de instalar la configuración de Apache para HTTPS, el borrado del respaldo y la recarga de Apache habían quedado en la misma línea (`rm -f … systemctl reload httpd`). Así `rm` recibía «systemctl», «reload» y «httpd» como nombres de archivo y Apache no se recargaba, pero el script igual activaba `HTTPS=True` y reiniciaba el SGR: Django empezaba a redirigir a HTTPS antes de que Apache lo sirviera y el sitio quedaba sin responder hasta recargar Apache a mano. El ensayo con `--prueba` no lo mostró porque termina antes de esa parte. Ahora son dos líneas.
+- `core/test_deploy.py`: la prueba de los scripts de Amazon Linux revisa además que Apache se recargue en su propia línea y antes de activar `HTTPS`. No se agregan pruebas: la suite sigue en 2.197.
+- No cambia nada en los servidores: ninguno tiene HTTPS activado.
+
 ### Ajuste posterior a la v59 (12-dic): conexiones a la base con Daphne
 
 La prueba de carga en el servidor de pruebas de AWS (t3.large, MariaDB) mostró que con 20 usuarios a la vez el sitio
