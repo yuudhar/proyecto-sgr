@@ -6,7 +6,18 @@ import 'dart:io';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
-const servidorPorDefecto = 'http://32.198.200.215';
+const servidorPorDefecto = 'https://32.198.200.215';
+
+// Hasta la 1.2.0 el servidor oficial se usaba por HTTP. Con HTTPS, el ingreso por http:// recibe una redirección
+// que la app no sigue en un POST, así que la dirección antigua (guardada en el teléfono o escrita a mano) se cambia
+// por la nueva.
+const _servidorAnterior = 'http://32.198.200.215';
+
+String direccionServidor(String? direccion) {
+  final limpia = (direccion ?? '').trim().replaceAll(RegExp(r'/+$'), '');
+  if (limpia.isEmpty || limpia == _servidorAnterior) return servidorPorDefecto;
+  return limpia;
+}
 
 class ApiError implements Exception {
   ApiError(this.mensaje, {this.estado = 0, this.requiereCodigo = false});
@@ -94,7 +105,7 @@ class Api {
   bool get conSesion => _token != null;
 
   Future<void> cargar() async {
-    servidor = await _almacen.read(key: 'servidor') ?? servidorPorDefecto;
+    servidor = direccionServidor(await _almacen.read(key: 'servidor'));
     _token = await _almacen.read(key: 'token');
     final nombre = await _almacen.read(key: 'persona');
     if (nombre != null) persona = Persona(jsonDecode(nombre));
@@ -141,7 +152,7 @@ class Api {
   }
 
   Future<void> iniciarSesion(String direccion, String usuario, String clave, {String codigo = ''}) async {
-    servidor = direccion.trim().isEmpty ? servidorPorDefecto : direccion.trim();
+    servidor = direccionServidor(direccion);
     final cuerpo = await _conRed(() async => _leer(await http.post(
           _url('sesion/'),
           headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},

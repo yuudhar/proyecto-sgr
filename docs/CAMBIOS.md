@@ -33,6 +33,12 @@ Toda la suite automática corrida en un servidor de pruebas en AWS igual al ofic
 - **Prueba del buscador con Node 18** (`core/test_codes_search_and_charts.py`): importaba `searchable-select.js` por su nombre, y Node 18 (el que trae Amazon Linux 2023) lee un `.js` como CommonJS y no encontraba la función; Node 20 lo reconoce solo. Ahora carga el contenido del archivo como módulo y funciona con los dos.
 - **Dos pruebas que suponían SQLite:** `test_interface` esperaba códigos de delegación de dos dígitos exactos (en MariaDB los id no se reinician entre pruebas y llegan a DEL141), y la del importador de juntas de vecinos buscaba «NORTE» a secas, que MariaDB encuentra igual que «Norte».
 
+### App móvil 1.2.1 (13-dic): servidor oficial por HTTPS
+
+- La dirección por defecto pasa a `https://32.198.200.215` (`movil/lib/api.dart`), porque el servidor oficial queda con HTTPS (certificado de Let's Encrypt para la IP, con `deploy/al2023/https_certificado.sh`).
+- Con HTTPS, Apache redirige `http://` a `https://`, y la app no sigue esa redirección en el ingreso (es un POST). Por eso `direccionServidor()` cambia la dirección antigua `http://32.198.200.215`, guardada en el teléfono o escrita a mano, por la nueva: un celular con la 1.2.0 sigue funcionando con solo instalar la 1.2.1 encima. Las demás direcciones (por ejemplo, un servidor local) quedan como están.
+- Versión 1.2.1 (código 4), firmada con la misma llave que la 1.2.0. `flutter analyze` sin observaciones y `flutter test` aprobado, con una prueba nueva de la dirección.
+
 ### Ajuste posterior a la v59 (13-dic): script de HTTPS
 
 - **`deploy/al2023/https_certificado.sh`:** después de instalar la configuración de Apache para HTTPS, el borrado del respaldo y la recarga de Apache habían quedado en la misma línea (`rm -f … systemctl reload httpd`). Así `rm` recibía «systemctl», «reload» y «httpd» como nombres de archivo y Apache no se recargaba, pero el script igual activaba `HTTPS=True` y reiniciaba el SGR: Django empezaba a redirigir a HTTPS antes de que Apache lo sirviera y el sitio quedaba sin responder hasta recargar Apache a mano. El ensayo con `--prueba` no lo mostró porque termina antes de esa parte. Ahora son dos líneas.
