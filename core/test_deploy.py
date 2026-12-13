@@ -186,6 +186,8 @@ class ConfigurationFilesTests(SimpleTestCase):
         self.assertIn("systemctl reload httpd", lineas, "Apache tiene que recargarse en su propia línea")
         self.assertLess(lineas.index("systemctl reload httpd"), lineas.index("fijar HTTPS True"),
                         "Apache tiene que servir HTTPS antes de que Django empiece a redirigir")
+        self.assertIn('fijar ALLOWED_HOSTS "${HOSTS_ACTUALES:+$HOSTS_ACTUALES,}$HOST"', https,
+                      "con un dominio, Django tiene que aceptarlo en ALLOWED_HOSTS")
 
     def test_the_deploy_loads_the_mariadb_time_zones(self):
         """v59: sin las tablas de zonas horarias, MariaDB devuelve NULL en CONVERT_TZ y los filtros por día no

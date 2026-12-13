@@ -37,7 +37,9 @@ Toda la suite automática corrida en un servidor de pruebas en AWS igual al ofic
 
 - **`deploy/al2023/https_certificado.sh`:** después de instalar la configuración de Apache para HTTPS, el borrado del respaldo y la recarga de Apache habían quedado en la misma línea (`rm -f … systemctl reload httpd`). Así `rm` recibía «systemctl», «reload» y «httpd» como nombres de archivo y Apache no se recargaba, pero el script igual activaba `HTTPS=True` y reiniciaba el SGR: Django empezaba a redirigir a HTTPS antes de que Apache lo sirviera y el sitio quedaba sin responder hasta recargar Apache a mano. El ensayo con `--prueba` no lo mostró porque termina antes de esa parte. Ahora son dos líneas.
 - `core/test_deploy.py`: la prueba de los scripts de Amazon Linux revisa además que Apache se recargue en su propia línea y antes de activar `HTTPS`. No se agregan pruebas: la suite sigue en 2.197.
-- No cambia nada en los servidores: ninguno tiene HTTPS activado.
+- **El dominio entra en `ALLOWED_HOSTS`:** el script cambiaba `CSRF_TRUSTED_ORIGINS` a `https://<dominio>`, pero no agregaba el dominio a `ALLOWED_HOSTS`, que solo tenía la IP. Con un dominio, Django respondía «Bad Request (400)» a todo. Ahora lo agrega si no está, sin borrar los que ya había. Con una IP no cambia nada, porque ya estaba en la lista.
+- Probado completo en el servidor de pruebas de AWS con `18-209-183-50.sslip.io`: certificado de Let's Encrypt, HTTP redirige a HTTPS (también entrando por la IP), ingreso con CSRF, cookies de sesión y CSRF solo por HTTPS, WebSocket por el puerto 443 y renovación automática.
+- No cambia nada en el servidor oficial: sigue en HTTP.
 
 ### Ajuste posterior a la v59 (12-dic): conexiones a la base con Daphne
 
